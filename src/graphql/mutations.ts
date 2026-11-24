@@ -1895,7 +1895,7 @@ export const FULL_ANNULMENT = gql`
     }
 `;
 
-/** Tras anular comprobante fiscal: revierte pagos en caja (sin cierre), orden a PROCESSING, mesa si aplica. Requiere permiso orders.edit en backend. */
+/** Tras anular comprobante fiscal: revierte pagos en caja (sin cierre), orden a PROCESSING, mesa si aplica. Requiere permiso cash.void en backend. */
 export const REOPEN_ORDER_FROM_ANNULLED_DOCUMENT = gql`
     mutation ReopenOrderFromAnnulledDocument(
         $issuedDocumentId: ID!

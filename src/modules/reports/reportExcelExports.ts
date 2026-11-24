@@ -19,6 +19,7 @@ import {
 type DateRange = {
     startDate: string;
     endDate: string;
+    sessionLabel?: string;
 };
 
 function formatDateTime(value?: string | null): string {
@@ -81,8 +82,12 @@ export async function downloadProductsSoldReport(
         });
     }
 
+    const filenameSuffix = range.sessionLabel
+        ? `productos-apertura_${range.startDate}_${range.endDate}`
+        : `productos-vendidos_${range.startDate}_${range.endDate}`;
+
     return exportToExcel({
-        filename: `productos-vendidos_${range.startDate}_${range.endDate}`,
+        filename: filenameSuffix,
         sheets: [{ name: "Productos", rows }],
     });
 }
@@ -367,6 +372,9 @@ export async function downloadSalesReport(
 
     const summaryRows: ExcelRow[] = summary
         ? [
+              ...(range.sessionLabel
+                  ? [{ Concepto: "Sesión de caja", Valor: range.sessionLabel }]
+                  : []),
               { Concepto: "Documentos emitidos", Valor: summary.totalDocuments },
               { Concepto: "Venta total", Valor: roundMoney(summary.totalAmount) },
               ...getUsedSalesReportPaymentMethods(summary).map((item) => ({
@@ -376,8 +384,12 @@ export async function downloadSalesReport(
           ]
         : [];
 
+    const filenameSuffix = range.sessionLabel
+        ? `cierre_${range.startDate}_${range.endDate}`
+        : `ventas_${range.startDate}_${range.endDate}`;
+
     return exportToExcel({
-        filename: `ventas_${range.startDate}_${range.endDate}`,
+        filename: filenameSuffix,
         sheets: [
             { name: "Documentos", rows: documentRows },
             { name: "Resumen", rows: summaryRows },

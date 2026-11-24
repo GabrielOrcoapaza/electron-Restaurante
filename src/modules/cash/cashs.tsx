@@ -1,5 +1,10 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useQuery, useMutation, useLazyQuery } from "@apollo/client";
+import {
+    useQuery,
+    useMutation,
+    useLazyQuery,
+    useApolloClient,
+} from "@apollo/client";
 import { useAuth } from "../../hooks/useAuth";
 import { useUserPermissions } from "../../hooks/useUserPermissions";
 import {
@@ -37,10 +42,12 @@ import { isElectronRenderer } from "../../utils/electronPrint";
 import { invokeLocalIssuedDocumentPrint } from "../../utils/localDocumentPrint";
 import { getLocalTicketPrinterStorage } from "../../utils/localPrinterPreference";
 import { formatLocalDateYYYYMMDD as getTodayDateInput } from "../../utils/localDateTime";
+import { normalizePaymentMethodCode } from "../../utils/paymentMethodLabels";
 import {
     applyOpenCashDrawerResponse,
     resolveDeviceIdForCashDrawer,
 } from "../../utils/openCashDrawer";
+import { resolveClientDeviceIdForPrint } from "../../utils/deviceIdForPrint";
 
 const isElectron = isElectronRenderer();
 
@@ -173,15 +180,64 @@ const isSaleMovement = (movement: PaymentMovement): boolean => {
     return Boolean(movement.operation?.id || movement.issuedDocument?.id);
 };
 
+const isCreditPaymentMovement = (movement: PaymentMovement): boolean =>
+    normalizePaymentMethodCode(movement.paymentMethod) === "CREDITO";
+
 /** Venta fiada: crédito aún no cobrado en caja (no va a ingresos de ventas del día). */
 const isPendingCreditSale = (movement: PaymentMovement): boolean => {
     if (isPaymentCancelled(movement.status)) return false;
     if (movement.transactionType !== "INCOME") return false;
     if (isTipMovement(movement)) return false;
     if (!isSaleMovement(movement)) return false;
-    const method = (movement.paymentMethod || "").toUpperCase();
+    const method = normalizePaymentMethodCode(movement.paymentMethod);
     const st = (movement.status || "").toUpperCase();
     return method === "CREDITO" && st === "PENDING";
+};
+
+const paymentDateLocalYYYYMMDD = (movement: PaymentMovement): string | null => {
+    const raw = movement.paymentDate;
+    if (!raw) return null;
+    const d = new Date(raw);
+    if (Number.isNaN(d.getTime())) return null;
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+};
+
+/**
+ * Fiado del día actual (pendiente). Los de días anteriores o ya liquidados (PAID)
+ * siguen en backend pero no se listan en caja; el cobro real aparece como pago normal.
+ */
+const isCurrentPendingCreditSale = (movement: PaymentMovement): boolean => {
+    if (!isPendingCreditSale(movement)) return false;
+    const payDay = paymentDateLocalYYYYMMDD(movement);
+    if (!payDay) return false;
+    return payDay === getTodayDateInput(new Date());
+};
+
+/** Fiados viejos, ya cobrados o anulados: no se listan en caja (el cobro real es otro pago). */
+const shouldHideCreditRowInCash = (movement: PaymentMovement): boolean => {
+    if (!isCreditPaymentMovement(movement)) return false;
+    if (isPaymentCancelled(movement.status)) return true;
+    const st = (movement.status || "").toUpperCase();
+    if (st === "PAID") return true;
+    return !isCurrentPendingCreditSale(movement);
+};
+
+const DISMISSED_CREDIT_BY_REGISTER_KEY = "cashs.dismissedCreditByRegister";
+
+type DismissedCreditByRegisterMap = Record<string, string[]>;
+
+const loadDismissedCreditByRegister = (): DismissedCreditByRegisterMap => {
+    try {
+        const raw = sessionStorage.getItem(DISMISSED_CREDIT_BY_REGISTER_KEY);
+        if (!raw) return {};
+        const parsed = JSON.parse(raw) as DismissedCreditByRegisterMap;
+        return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+        return {};
+    }
 };
 
 const toPaymentAmount = (value: unknown): number => {
@@ -190,6 +246,7 @@ const toPaymentAmount = (value: unknown): number => {
 };
 
 const Cashs: React.FC = () => {
+    const apolloClient = useApolloClient();
     const { companyData, user, getMacAddress, getDeviceId } = useAuth();
     const { hasPermission } = useUserPermissions();
     const canViewCashSummary = hasPermission("cash.view_summary");
@@ -237,6 +294,10 @@ const Cashs: React.FC = () => {
     const [closureSheetRegister, setClosureSheetRegister] =
         useState<ClosureSheetRegister | null>(null);
     const [closureSheetLoading, setClosureSheetLoading] = useState(false);
+    /** Caja en proceso de cierre (oculta ventas a crédito en el resumen). */
+    const [cashCloseFlowRegisterId, setCashCloseFlowRegisterId] = useState<
+        string | null
+    >(null);
     const [sheetViewContext, setSheetViewContext] =
         useState<ClosureSheetViewContext | null>(null);
     const [viewedClosureSheet, setViewedClosureSheet] =
@@ -244,6 +305,36 @@ const Cashs: React.FC = () => {
     const [locallyCancelledMovements, setLocallyCancelledMovements] = useState<
         PaymentMovement[]
     >([]);
+  /** Fiado ya visto en un cierre de esta caja: no vuelve a listarse (ventas nuevas sí). */
+    const [dismissedCreditByRegister, setDismissedCreditByRegister] =
+        useState<DismissedCreditByRegisterMap>(() =>
+            loadDismissedCreditByRegister(),
+        );
+
+    const dismissCreditsAfterClose = (
+        registerId: string,
+        paymentIds: string[],
+    ) => {
+        if (!registerId || paymentIds.length === 0) return;
+        setDismissedCreditByRegister((prev) => {
+            const merged = new Set(prev[registerId] ?? []);
+            for (const id of paymentIds) merged.add(id);
+            const next: DismissedCreditByRegisterMap = {
+                ...prev,
+                [registerId]: [...merged],
+            };
+            sessionStorage.setItem(
+                DISMISSED_CREDIT_BY_REGISTER_KEY,
+                JSON.stringify(next),
+            );
+            return next;
+        });
+    };
+
+    const dismissedCreditIdsForSelectedRegister = useMemo(() => {
+        if (!selectedRegister?.id) return new Set<string>();
+        return new Set(dismissedCreditByRegister[selectedRegister.id] ?? []);
+    }, [dismissedCreditByRegister, selectedRegister?.id]);
 
     // Queries
     const {
@@ -338,6 +429,32 @@ const Cashs: React.FC = () => {
         return [...apiMovements, ...preservedCancelled];
     }, [apiMovements, locallyCancelledMovements]);
 
+    const hideCreditForCashClose = useMemo(() => {
+        const registerId = selectedRegister?.id;
+        if (!registerId) return false;
+        if (closureSheetRegister?.id === registerId) return true;
+        if (cashCloseFlowRegisterId === registerId) return true;
+        return false;
+    }, [
+        selectedRegister?.id,
+        closureSheetRegister?.id,
+        cashCloseFlowRegisterId,
+    ]);
+
+    const visibleMovements = useMemo(() => {
+        return movements.filter((m) => {
+            if (shouldHideCreditRowInCash(m)) return false;
+            if (!isCreditPaymentMovement(m)) return true;
+            if (hideCreditForCashClose) return false;
+            if (dismissedCreditIdsForSelectedRegister.has(m.id)) return false;
+            return true;
+        });
+    }, [
+        movements,
+        hideCreditForCashClose,
+        dismissedCreditIdsForSelectedRegister,
+    ]);
+
     const movementTotals = useMemo(() => {
         let salesIncome = 0;
         let pendingCreditSalesIncome = 0;
@@ -353,9 +470,17 @@ const Cashs: React.FC = () => {
                 if (isTipMovement(movement)) {
                     tipsIncome += amount;
                 } else if (isSaleMovement(movement)) {
-                    if (isPendingCreditSale(movement)) {
-                        pendingCreditSalesIncome += amount;
-                    } else {
+                    if (isCurrentPendingCreditSale(movement)) {
+                        if (
+                            !dismissedCreditIdsForSelectedRegister.has(
+                                movement.id,
+                            )
+                        ) {
+                            pendingCreditSalesIncome += amount;
+                        }
+                    } else if (
+                        !isCreditPaymentMovement(movement)
+                    ) {
                         salesIncome += amount;
                     }
                 } else {
@@ -375,7 +500,7 @@ const Cashs: React.FC = () => {
             netTotal:
                 salesIncome + tipsIncome + manualIncome - totalExpense,
         };
-    }, [movements]);
+    }, [movements, dismissedCreditIdsForSelectedRegister]);
 
     /** Ventas / propinas / egresos por método (pendientes de cierre). */
     const paymentMethodBreakdown = useMemo(() => {
@@ -402,8 +527,11 @@ const Cashs: React.FC = () => {
             } else if (movement.transactionType === "INCOME") {
                 if (isTipMovement(movement)) {
                     bucket.tips += amount;
-                } else if (isPendingCreditSale(movement)) {
-                    /* Crédito pendiente: no suma a ingresos de caja por método */
+                } else if (
+                    isCreditPaymentMovement(movement) ||
+                    isPendingCreditSale(movement)
+                ) {
+                    /* Crédito (actual, antiguo o liquidado): no suma al resumen por método */
                 } else {
                     bucket.salesIncome += amount;
                 }
@@ -470,6 +598,7 @@ const Cashs: React.FC = () => {
         registerId: string,
         sheet?: CashClosureSheetSubmitInput,
     ) => {
+        setCashCloseFlowRegisterId(registerId);
         try {
             setClosureSheetLoading(true);
             setConfirmLoading(true);
@@ -548,8 +677,43 @@ const Cashs: React.FC = () => {
                 } else {
                     showToast("Caja cerrada correctamente", "success");
                 }
+
+                let creditIdsToDismiss = movements
+                    .filter((m) => isCurrentPendingCreditSale(m))
+                    .map((m) => m.id);
+                if (
+                    creditIdsToDismiss.length === 0 ||
+                    selectedRegister?.id !== registerId
+                ) {
+                    try {
+                        const { data: pendingData } = await apolloClient.query(
+                            {
+                                query: GET_PAYMENTS_PENDING_CLOSURE,
+                                variables: {
+                                    cashRegisterId: registerId,
+                                    transactionType: null,
+                                    paymentMethod: null,
+                                },
+                                fetchPolicy: "network-only",
+                            },
+                        );
+                        const pendingList: PaymentMovement[] =
+                            pendingData?.paymentsPendingClosure ??
+                            pendingData?.payments_pending_closure ??
+                            [];
+                        creditIdsToDismiss = pendingList
+                            .filter((m) => isCurrentPendingCreditSale(m))
+                            .map((m) => m.id);
+                    } catch {
+                        /* sin lista extra */
+                    }
+                }
+                dismissCreditsAfterClose(registerId, creditIdsToDismiss);
+
                 refetchRegisters();
                 refetchHistory();
+                refetchPreview();
+                refetchMovements();
                 setSelectedRegister(null);
                 setClosureSheetRegister(null);
             } else {
@@ -568,10 +732,12 @@ const Cashs: React.FC = () => {
         } finally {
             setClosureSheetLoading(false);
             setConfirmLoading(false);
+            setCashCloseFlowRegisterId(null);
         }
     };
 
     const handleOpenClosureSheet = (register: CashRegister) => {
+        setSelectedRegister(register);
         setClosureSheetRegister({
             id: register.id,
             name: register.name,
@@ -754,17 +920,66 @@ const Cashs: React.FC = () => {
 
     const handlePrintPayment = async (paymentId: string) => {
         try {
-            const result = await printPaymentMutation({
-                variables: { paymentId, deviceId: await getMacAddress() },
+            const resolvedDeviceId = await resolveClientDeviceIdForPrint({
+                getMacAddress,
+                getDeviceId,
+                logPrefix: "[Movimiento caja]",
             });
-            if (result.data?.printPayment?.success) {
-                showToast("Comprobante enviado a impresión", "success");
-            } else {
+            if (!resolvedDeviceId?.trim()) {
+                showToast("No se pudo obtener la MAC de esta PC.", "error");
+                return;
+            }
+
+            const result = await printPaymentMutation({
+                variables: { paymentId, deviceId: resolvedDeviceId },
+            });
+
+            const printResult = result.data?.printPayment as
+                | (NonNullable<typeof result.data>["printPayment"] & {
+                      print_locally?: boolean;
+                      document_data?: string | null;
+                  })
+                | undefined;
+
+            if (!printResult?.success) {
                 showToast(
-                    result.data?.printPayment?.message || "Error al imprimir",
+                    printResult?.message || "Error al imprimir",
                     "error",
                 );
+                return;
             }
+
+            const printLocallyFlag =
+                printResult.printLocally === true ||
+                printResult.print_locally === true;
+            const documentData =
+                printResult.documentData ?? printResult.document_data ?? null;
+
+            if (printLocallyFlag) {
+                const localPrintOk = await invokeLocalIssuedDocumentPrint(
+                    {
+                        printLocally: true,
+                        documentData,
+                    },
+                    {
+                        label: "movimiento de caja",
+                        deviceId: resolvedDeviceId,
+                        localPrinterName:
+                            getLocalTicketPrinterStorage().trim() || null,
+                    },
+                );
+                if (!localPrintOk) {
+                    showToast(
+                        "No se pudo enviar el comprobante a la impresora USB. Revise la impresora en Configuración → Impresoras locales.",
+                        "error",
+                    );
+                    return;
+                }
+                showToast("Comprobante enviado a la impresora USB.", "success");
+                return;
+            }
+
+            showToast("Comprobante enviado a impresión", "success");
         } catch (error: any) {
             showToast(error.message || "Error al imprimir", "error");
         }
@@ -1167,6 +1382,9 @@ const Cashs: React.FC = () => {
                                                                       register,
                                                                   );
                                                               } else {
+                                                                  setSelectedRegister(
+                                                                      register,
+                                                                  );
                                                                   void handleCloseRegister(
                                                                       register.id,
                                                                   );
@@ -1293,10 +1511,12 @@ const Cashs: React.FC = () => {
                                         <div
                                             className={`grid grid-cols-1 gap-6 sm:grid-cols-2 ${
                                                 movementTotals.tipsIncome > 0.001 &&
+                                                !hideCreditForCashClose &&
                                                 movementTotals.pendingCreditSalesIncome > 0.001
                                                     ? "lg:grid-cols-6"
                                                     : movementTotals.tipsIncome > 0.001 ||
-                                                        movementTotals.pendingCreditSalesIncome > 0.001
+                                                        (!hideCreditForCashClose &&
+                                                            movementTotals.pendingCreditSalesIncome > 0.001)
                                                       ? "lg:grid-cols-5"
                                                       : "lg:grid-cols-4"
                                             }`}
@@ -1333,8 +1553,9 @@ const Cashs: React.FC = () => {
                                                 </span>
                                             </div>
 
-                                            {movementTotals.pendingCreditSalesIncome >
-                                                0.001 && (
+                                            {!hideCreditForCashClose &&
+                                            movementTotals.pendingCreditSalesIncome >
+                                                0.001 ? (
                                                 <div className="flex flex-col gap-3 rounded-3xl border border-yellow-200 bg-yellow-50/70 p-6 dark:border-yellow-800/50 dark:bg-yellow-950/25">
                                                     <div className="flex items-center gap-2 text-yellow-800 dark:text-yellow-300">
                                                         <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-sm dark:bg-slate-800">
@@ -1366,7 +1587,7 @@ const Cashs: React.FC = () => {
                                                         Fiado registrado; no entra al efectivo de esta caja hasta cobrarlo.
                                                     </p>
                                                 </div>
-                                            )}
+                                            ) : null}
 
                                             {movementTotals.tipsIncome > 0.001 && (
                                                 <div className="flex flex-col gap-3 rounded-3xl bg-amber-50/50 p-6 dark:bg-amber-900/10">
@@ -1509,7 +1730,22 @@ const Cashs: React.FC = () => {
                                                 {(
                                                     preview?.generalPaymentMethods ||
                                                     []
-                                                ).map((p) => {
+                                                )
+                                                    .filter((p) => {
+                                                        const code = (
+                                                            p.methodCode || ""
+                                                        ).toUpperCase();
+                                                        if (code === "CREDITO") {
+                                                            if (hideCreditForCashClose)
+                                                                return false;
+                                                            return (
+                                                                movementTotals.pendingCreditSalesIncome >
+                                                                0.001
+                                                            );
+                                                        }
+                                                        return true;
+                                                    })
+                                                    .map((p) => {
                                                     const config: Record<
                                                         string,
                                                         {
@@ -1732,12 +1968,12 @@ const Cashs: React.FC = () => {
                                                 <div className="rounded-3xl border border-slate-200 bg-white shadow-md dark:border-slate-600 dark:bg-slate-900">
                                                     {/* Vista móvil / tablet: 3 filas por movimiento, sin scroll horizontal */}
                                                     <div className="divide-y divide-slate-200 lg:hidden dark:divide-slate-700">
-                                                        {movements.length === 0 ? (
+                                                        {visibleMovements.length === 0 ? (
                                                             <div className="py-10 text-center text-xs text-slate-400 italic">
                                                                 No hay movimientos registrados
                                                             </div>
                                                         ) : (
-                                                            movements.map((m, rowIndex) => {
+                                                            visibleMovements.map((m, rowIndex) => {
                                                                 const isCancelled =
                                                                     isPaymentCancelled(m.status);
                                                                 const cardBg =
@@ -1959,7 +2195,7 @@ const Cashs: React.FC = () => {
                                                                 </tr>
                                                             </thead>
                                                             <tbody className="divide-y divide-slate-200 dark:divide-slate-700">
-                                                                {movements.length ===
+                                                                {visibleMovements.length ===
                                                                 0 ? (
                                                                     <tr>
                                                                         <td
@@ -1975,7 +2211,7 @@ const Cashs: React.FC = () => {
                                                                         </td>
                                                                     </tr>
                                                                 ) : (
-                                                                    movements.map(
+                                                                    visibleMovements.map(
                                                                         (m, rowIndex) => {
                                                                             const isCancelled =
                                                                                 isPaymentCancelled(

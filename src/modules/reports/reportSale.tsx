@@ -136,6 +136,8 @@ const ReportSale: React.FC = () => {
     );
     const [selectedDocumentId, setSelectedDocumentId] = useState<string>("");
     const [viewMode, setViewMode] = useState<"list" | "charts">("list");
+    const allowCashOpenings = Boolean(companyData?.branch?.allowCashOpenings);
+    const [byCashOpening, setByCashOpening] = useState(false);
 
     const { data: documentsData } = useQuery(GET_DOCUMENTS, {
         variables: { branchId: branchId! },
@@ -151,6 +153,7 @@ const ReportSale: React.FC = () => {
             startDate: startDate,
             endDate: endDate,
             documentId: selectedDocumentId || null,
+            byCashOpening: allowCashOpenings && byCashOpening ? true : false,
         },
         skip: !branchId || !startDate || !endDate,
         fetchPolicy: "network-only",
@@ -172,9 +175,13 @@ const ReportSale: React.FC = () => {
         }
 
         try {
+            const sessionLabel = byCashOpening
+                ? `Ventas por aperturas del ${startDate} al ${endDate}`
+                : undefined;
             const result = await downloadSalesReport(salesDocuments, summary, {
                 startDate,
                 endDate,
+                sessionLabel,
             });
             showToast(result.message || "Reporte descargado en Excel.", "success");
         } catch (error) {
@@ -281,6 +288,30 @@ const ReportSale: React.FC = () => {
 
             {/* Unified Filter Toolbar */}
             <div className="rounded-[28px] border border-slate-100 bg-white p-2 shadow-sm dark:border-slate-800/50 dark:bg-slate-900">
+                {allowCashOpenings && (
+                    <div className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">
+                        <label className="flex cursor-pointer items-start gap-3">
+                            <input
+                                type="checkbox"
+                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                checked={byCashOpening}
+                                onChange={(e) =>
+                                    setByCashOpening(e.target.checked)
+                                }
+                            />
+                            <span>
+                                <span className="text-xs font-black text-slate-800 dark:text-slate-100">
+                                    Por apertura de caja
+                                </span>
+                                <span className="mt-0.5 block text-[11px] font-medium leading-snug text-slate-500 dark:text-slate-400">
+                                    Aperturas con fecha entre Desde y Hasta:
+                                    todas las ventas de cada sesión hasta su
+                                    cierre (aunque cobren al día siguiente).
+                                </span>
+                            </span>
+                        </label>
+                    </div>
+                )}
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 lg:gap-0">
                     <div className="flex flex-col justify-center px-6 py-3 lg:border-r lg:border-slate-100 dark:lg:border-slate-800">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
@@ -362,6 +393,13 @@ const ReportSale: React.FC = () => {
                     </div>
                 </div>
             </div>
+
+            {byCashOpening && (
+                <div className="rounded-2xl border border-indigo-100 bg-indigo-50/80 px-4 py-3 text-sm font-bold text-indigo-900 dark:border-indigo-900/40 dark:bg-indigo-950/40 dark:text-indigo-100">
+                    Ventas por apertura de caja: aperturas del {startDate} al{" "}
+                    {endDate} (ventas de cada turno completas hasta el cierre).
+                </div>
+            )}
 
             {/* Summary Cards */}
             {summary && canViewCashSummary && (

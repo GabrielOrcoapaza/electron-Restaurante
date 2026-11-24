@@ -1,7 +1,6 @@
 import React, {
     useState,
     useEffect,
-    useLayoutEffect,
     useRef,
     useMemo,
     useCallback,
@@ -47,6 +46,7 @@ import {
     GET_ACTIVE_PROMOTIONS,
 } from "../../graphql/queries";
 import ModalObservation from "./modalObservation";
+import CategoryIcon from "../../components/CategoryIcon";
 import { ComboSelectorModal } from "../../components/ComboSelectorModal";
 import ConfirmModal from "../../components/ConfirmModal";
 import VirtualKeyboard from "../../components/VirtualKeyboard";
@@ -280,40 +280,6 @@ function isOrderSearchProduct(p: {
     );
 }
 
-const CategoryScrollChevronLeft = () => (
-    <svg
-        xmlns="http://www.w3.org/2000/svg"
-        className="h-4 w-4"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-    >
-        <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M15 19l-7-7 7-7"
-        />
-    </svg>
-);
-
-const CategoryScrollChevronRight = () => (
-    <svg
-        xmlns="http://www.w3.org/2000/svg"
-        className="h-4 w-4"
-        fill="none"
-        viewBox="0 0 24 24"
-        stroke="currentColor"
-    >
-        <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M9 5l7 7-7 7"
-        />
-    </svg>
-);
-
 const Order: React.FC<OrderProps> = ({
     table,
     onClose,
@@ -455,6 +421,8 @@ const Order: React.FC<OrderProps> = ({
         string | null
     >(null);
     const [searchTerm, setSearchTerm] = useState<string>("");
+    /** Ver todos los productos de la sucursal (botón Todo) sin navegar categorías. */
+    const [catalogShowAll, setCatalogShowAll] = useState(true);
     const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
     const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
     // Observación general de la orden (opcional) — ej. nombre del cliente en la mesa.
@@ -506,14 +474,6 @@ const Order: React.FC<OrderProps> = ({
     const itemRefs = useRef<Record<string, HTMLDivElement | null>>({});
     const lastTableIdRef = useRef<string | null>(null);
     const searchInputRef = useRef<HTMLInputElement>(null);
-    const categoryScrollRef = useRef<HTMLDivElement>(null);
-
-    const scrollCategories = useCallback((direction: "left" | "right") => {
-        categoryScrollRef.current?.scrollBy({
-            left: direction === "left" ? -200 : 200,
-            behavior: "smooth",
-        });
-    }, []);
 
     // Mutación para crear la operación
     const [createOperationMutation] = useMutation(CREATE_OPERATION);
@@ -732,9 +692,12 @@ const Order: React.FC<OrderProps> = ({
             products = productsByCategoryData?.productsByCategory;
             productsLoading = productsByCategoryLoading;
         }
-    } else {
+    } else if (catalogShowAll) {
         products = allBranchProducts;
         productsLoading = productsByBranchLoading;
+    } else {
+        products = [];
+        productsLoading = categoriesLoading;
     }
 
     const isSearching = searchTerm.trim().length >= searchMinLength;
@@ -755,13 +718,75 @@ const Order: React.FC<OrderProps> = ({
 
     // Subcategorías ya vienen de GET_SUBCATEGORIES_BY_CATEGORY (subcategoriesOfCategory arriba)
 
+    const showCategoriesInGrid =
+        !isSearching && !catalogShowAll && !selectedCategory;
+    const showSubcategoriesInGrid =
+        !isSearching &&
+        !catalogShowAll &&
+        Boolean(selectedCategory) &&
+        !selectedSubcategory &&
+        subcategoriesOfCategory.length > 0 &&
+        !subcategoriesLoading;
     const showProductsInGrid =
         isSearching ||
-        !selectedCategory ||
-        (selectedCategory &&
+        catalogShowAll ||
+        (Boolean(selectedCategory) &&
             !subcategoriesLoading &&
             !awaitingSubcategoryPick &&
             (selectedSubcategory || subcategoriesOfCategory.length === 0));
+
+    const selectedCategoryData = useMemo(
+        () =>
+            categories.find(
+                (c: any) => String(c.id) === String(selectedCategory),
+            ),
+        [categories, selectedCategory],
+    );
+    const selectedSubcategoryData = useMemo(
+        () =>
+            subcategoriesOfCategory.find(
+                (s: any) => String(s.id) === String(selectedSubcategory),
+            ),
+        [subcategoriesOfCategory, selectedSubcategory],
+    );
+
+    const handleCatalogBack = useCallback(() => {
+        if (isSearching) {
+            setSearchTerm("");
+            return;
+        }
+        if (catalogShowAll) {
+            setCatalogShowAll(false);
+            return;
+        }
+        if (selectedSubcategory) {
+            setSelectedSubcategory(null);
+            return;
+        }
+        if (selectedCategory) {
+            setSelectedCategory(null);
+        }
+    }, [
+        catalogShowAll,
+        isSearching,
+        selectedCategory,
+        selectedSubcategory,
+    ]);
+
+    const handleCatalogTodo = useCallback(() => {
+        setCatalogShowAll(true);
+        setSelectedCategory(null);
+        setSelectedSubcategory(null);
+    }, []);
+
+    const handleSelectCategory = useCallback((categoryId: string) => {
+        setCatalogShowAll(false);
+        setSelectedCategory(categoryId);
+        setSelectedSubcategory(null);
+    }, []);
+
+    const showCatalogBack =
+        isSearching || catalogShowAll || Boolean(selectedCategory);
     // Función para parsear promoInfo y extraer discount y promotionName
     const parsePromoInfo = (
         promoInfo: string | null | undefined,
@@ -784,22 +809,6 @@ const Order: React.FC<OrderProps> = ({
             return { discount: 0, promotionName: null };
         }
     };
-    /** Al elegir categoría con subs, seleccionar la primera automáticamente (como delivery) */
-    useLayoutEffect(() => {
-        if (!selectedCategory || subcategoriesLoading) return;
-        const subs = (subcategoriesData?.subcategoriesByCategory || []).filter(
-            (s: any) => s.isActive !== false,
-        );
-        if (subs.length > 0 && !selectedSubcategory) {
-            setSelectedSubcategory(String(subs[0].id));
-        }
-    }, [
-        selectedCategory,
-        selectedSubcategory,
-        subcategoriesLoading,
-        subcategoriesData?.subcategoriesByCategory,
-    ]);
-
     useEffect(() => {
         // Solo resetear si realmente es una mesa diferente
         if (table?.id && lastTableIdRef.current !== table.id) {
@@ -815,6 +824,10 @@ const Order: React.FC<OrderProps> = ({
                     : "";
             setOrderObservation(initialNotes);
             savedOrderObservationRef.current = initialNotes;
+            setCatalogShowAll(true);
+            setSelectedCategory(null);
+            setSelectedSubcategory(null);
+            setSearchTerm("");
             lastTableIdRef.current = table.id;
         }
     }, [table?.id, table?.currentOperation?.notes]);
@@ -2501,11 +2514,35 @@ const Order: React.FC<OrderProps> = ({
                                 order: isStackedLayout ? 2 : 1,
                             }}
                         >
-                            {/* Búsqueda */}
-                            <div className="mb-4 flex-shrink-0 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-950">
-                                <div className="flex flex-wrap items-center gap-3">
-                                    
-                                    <div className="relative flex-1 min-w-0">
+                            <div
+                                className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-950"
+                                style={{
+                                    borderRadius: isSmall
+                                        ? "10px"
+                                        : isMediumOrPos
+                                          ? "12px"
+                                          : "14px",
+                                }}
+                            >
+                                <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-slate-100 p-3 dark:border-slate-800">
+                                    <button
+                                        type="button"
+                                        onClick={handleCatalogTodo}
+                                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-semibold transition-colors ${
+                                            catalogShowAll && !isSearching
+                                                ? "border-indigo-500 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-500"
+                                                : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                                        }`}
+                                    >
+                                        <span
+                                            className="material-icons text-lg leading-none"
+                                            aria-hidden
+                                        >
+                                            menu_book
+                                        </span>
+                                        Todo
+                                    </button>
+                                    <div className="relative min-w-[12rem] flex-1">
                                         <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg opacity-60">
                                             🔎
                                         </span>
@@ -2533,105 +2570,187 @@ const Order: React.FC<OrderProps> = ({
                                         />
                                     </div>
                                 </div>
-                            </div>
 
-                            {/* Catálogo: categorías / subcategorías en pills + grid de productos (como delivery) */}
-                            <div
-                                className="border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900"
-                                style={{
-                                    flex: 1,
-                                    minHeight: 0,
-                                    borderRadius: isSmall
-                                        ? "10px"
-                                        : isMediumOrPos
-                                          ? "12px"
-                                          : "14px",
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    overflow: "hidden",
-                                }}
-                            >
-                                {isSearching ? (
-                                    <div className="shrink-0 border-b border-slate-100 px-3 py-2.5 dark:border-slate-800">
-                                        <h3 className="m-0 text-sm font-semibold text-slate-700 dark:text-slate-200">
-                                            Resultados de búsqueda
-                                        </h3>
-                                    </div>
-                                ) : (
-                                    <>
-                                        <div className="flex shrink-0 items-center gap-1 border-b border-slate-100 px-2 py-2.5 dark:border-slate-800">
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    scrollCategories("left")
-                                                }
-                                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                                            >
-                                                <CategoryScrollChevronLeft />
-                                            </button>
-                                            <div
-                                                ref={categoryScrollRef}
-                                                className="flex flex-1 gap-2 overflow-x-auto"
-                                                style={{
-                                                    scrollbarWidth: "none",
-                                                }}
-                                            >
+                                <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-3 py-2.5 dark:border-slate-800">
+                                    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                                        {isSearching ? (
+                                            <h3 className="m-0 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                                                Resultados de búsqueda
+                                            </h3>
+                                        ) : (
+                                            <>
                                                 <button
                                                     type="button"
                                                     onClick={() => {
-                                                        setSelectedCategory(
-                                                            null,
-                                                        );
+                                                        setCatalogShowAll(false);
+                                                        setSelectedCategory(null);
                                                         setSelectedSubcategory(
                                                             null,
                                                         );
                                                     }}
-                                                    className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-wide ${
+                                                    className={`flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold transition-colors ${
+                                                        !catalogShowAll &&
                                                         !selectedCategory
-                                                            ? "border-[#3b82f6] bg-[#3b82f6] text-white"
-                                                            : "border-slate-300 bg-white text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                                                            ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100"
+                                                            : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
                                                     }`}
                                                 >
-                                                    Todos
+                                                    <CategoryIcon
+                                                        iconId="category"
+                                                        type="category"
+                                                        size="1.125rem"
+                                                    />
+                                                    Categorías
                                                 </button>
-                                                {categories.map((cat: any) => (
-                                                    <button
-                                                        key={cat.id}
-                                                        type="button"
-                                                        onClick={() => {
-                                                            setSelectedCategory(
-                                                                String(cat.id),
-                                                            );
-                                                            setSelectedSubcategory(
-                                                                null,
-                                                            );
-                                                        }}
-                                                        className={`shrink-0 rounded-full border px-4 py-1.5 text-xs font-bold uppercase tracking-wide ${
-                                                            String(
-                                                                selectedCategory,
-                                                            ) === String(cat.id)
-                                                                ? "border-[#3b82f6] bg-[#3b82f6] text-white"
-                                                                : "border-slate-300 bg-white text-slate-700 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                                                        }`}
-                                                    >
-                                                        {cat.name}
-                                                    </button>
-                                                ))}
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() =>
-                                                    scrollCategories("right")
-                                                }
-                                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
-                                            >
-                                                <CategoryScrollChevronRight />
-                                            </button>
-                                        </div>
+                                                {selectedCategoryData && (
+                                                    <>
+                                                        <span className="text-slate-400">
+                                                            ›
+                                                        </span>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                setSelectedSubcategory(
+                                                                    null,
+                                                                )
+                                                            }
+                                                            className={`flex max-w-[12rem] items-center gap-1 truncate rounded-lg px-2 py-1 text-sm font-semibold transition-colors ${
+                                                                selectedCategory &&
+                                                                !selectedSubcategory
+                                                                    ? "bg-slate-100 text-slate-900 dark:bg-slate-800 dark:text-slate-100"
+                                                                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                                                            }`}
+                                                        >
+                                                            <CategoryIcon
+                                                                iconId={
+                                                                    selectedCategoryData.icon
+                                                                }
+                                                                type="category"
+                                                                size="1.125rem"
+                                                            />
+                                                            <span className="truncate">
+                                                                {
+                                                                    selectedCategoryData.name
+                                                                }
+                                                            </span>
+                                                        </button>
+                                                    </>
+                                                )}
+                                                {selectedSubcategoryData && (
+                                                    <>
+                                                        <span className="text-slate-400">
+                                                            ›
+                                                        </span>
+                                                        <span className="flex max-w-[12rem] items-center gap-1 truncate rounded-lg bg-slate-100 px-2 py-1 text-sm font-bold text-slate-900 dark:bg-slate-800 dark:text-slate-100">
+                                                            <CategoryIcon
+                                                                iconId={
+                                                                    selectedSubcategoryData.icon
+                                                                }
+                                                                type="subcategory"
+                                                                size="1.125rem"
+                                                            />
+                                                            <span className="truncate">
+                                                                {
+                                                                    selectedSubcategoryData.name
+                                                                }
+                                                            </span>
+                                                        </span>
+                                                    </>
+                                                )}
+                                            </>
+                                        )}
+                                    </div>
+                                    {showCatalogBack && (
+                                        <button
+                                            type="button"
+                                            onClick={handleCatalogBack}
+                                            className="shrink-0 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                                        >
+                                            Volver
+                                        </button>
+                                    )}
+                                </div>
 
-                                        {subcategoriesOfCategory.length > 1 && (
-                                            <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-slate-100 px-3 py-2 dark:border-slate-800">
-                                                {subcategoriesOfCategory.map(
+                                <div
+                                    className="order-categories-grid-scroll"
+                                    style={{
+                                        flex: 1,
+                                        minHeight: 0,
+                                        padding: gridPadding,
+                                        overflowY: "auto",
+                                        overflowX: "hidden",
+                                    }}
+                                >
+                                    {(categoriesLoading &&
+                                        showCategoriesInGrid) ||
+                                    (productsLoading && showProductsInGrid) ||
+                                    (subcategoriesLoading &&
+                                        showSubcategoriesInGrid) ? (
+                                        <div className="flex h-full min-h-[8rem] items-center justify-center px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                                            Cargando...
+                                        </div>
+                                    ) : (
+                                        <div
+                                            style={{
+                                                display: "grid",
+                                                gridTemplateColumns: `repeat(auto-fill, minmax(${gridMinCol}, 1fr))`,
+                                                gap: gridGap,
+                                            }}
+                                        >
+                                            {showCategoriesInGrid &&
+                                                (categories.length === 0 ? (
+                                                    <div className="col-span-full py-8 text-center text-slate-500 dark:text-slate-400">
+                                                        No hay categorías
+                                                    </div>
+                                                ) : (
+                                                    categories
+                                                        .filter(
+                                                            (c: any) =>
+                                                                c.isActive !==
+                                                                false,
+                                                        )
+                                                        .map((category: any) => (
+                                                            <button
+                                                                key={
+                                                                    category.id
+                                                                }
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    handleSelectCategory(
+                                                                        String(
+                                                                            category.id,
+                                                                        ),
+                                                                    )
+                                                                }
+                                                                className="flex min-h-[6.5rem] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-3 text-center transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500"
+                                                                style={{
+                                                                    borderColor:
+                                                                        category.color ||
+                                                                        undefined,
+                                                                }}
+                                                            >
+                                                                <CategoryIcon
+                                                                    iconId={
+                                                                        category.icon
+                                                                    }
+                                                                    type="category"
+                                                                    size={
+                                                                        isSmall
+                                                                            ? "2rem"
+                                                                            : "2.5rem"
+                                                                    }
+                                                                />
+                                                                <span className="mt-2 text-xs font-bold text-slate-800 dark:text-slate-100 md:text-sm">
+                                                                    {
+                                                                        category.name
+                                                                    }
+                                                                </span>
+                                                            </button>
+                                                        ))
+                                                ))}
+
+                                            {showSubcategoriesInGrid &&
+                                                subcategoriesOfCategory.map(
                                                     (sub: any) => (
                                                         <button
                                                             key={sub.id}
@@ -2643,57 +2762,31 @@ const Order: React.FC<OrderProps> = ({
                                                                     ),
                                                                 )
                                                             }
-                                                            className={`shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase ${
-                                                                String(
-                                                                    selectedSubcategory,
-                                                                ) ===
-                                                                String(sub.id)
-                                                                    ? "border-slate-600 bg-slate-700 text-white dark:border-slate-500 dark:bg-slate-600"
-                                                                    : "border-slate-200 bg-white text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
-                                                            }`}
+                                                            className="flex min-h-[5.5rem] flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-3 text-center transition-all hover:-translate-y-0.5 hover:border-indigo-300 hover:shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:hover:border-indigo-500"
+                                                            style={{
+                                                                borderColor:
+                                                                    sub.color ||
+                                                                    undefined,
+                                                            }}
                                                         >
-                                                            {sub.name}
+                                                            <CategoryIcon
+                                                                iconId={
+                                                                    sub.icon
+                                                                }
+                                                                type="subcategory"
+                                                                size={
+                                                                    isSmall
+                                                                        ? "1.5rem"
+                                                                        : "2rem"
+                                                                }
+                                                            />
+                                                            <span className="mt-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                                                {sub.name}
+                                                            </span>
                                                         </button>
                                                     ),
                                                 )}
-                                            </div>
-                                        )}
-                                    </>
-                                )}
 
-                                {/* Grid de productos */}
-                                <div
-                                    className="order-categories-grid-scroll"
-                                    style={{
-                                        flex: 1,
-                                        minHeight: 0,
-                                        padding: gridPadding,
-                                        overflowY: "auto",
-                                        overflowX: "hidden",
-                                    }}
-                                >
-                                    {categoriesLoading ||
-                                    (productsLoading &&
-                                        showProductsInGrid) ? (
-                                        <div
-                                            className="flex h-full min-h-[8rem] items-center justify-center px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400"
-                                        >
-                                            Cargando...
-                                        </div>
-                                    ) : awaitingSubcategoryPick ? (
-                                        <div
-                                            className="flex h-full min-h-[8rem] items-center justify-center px-4 py-8 text-center text-sm text-slate-400 dark:text-slate-500"
-                                        >
-                                            Seleccione una subcategoría
-                                        </div>
-                                    ) : (
-                                        <div
-                                            style={{
-                                                display: "grid",
-                                                gridTemplateColumns: `repeat(auto-fill, minmax(${gridMinCol}, 1fr))`,
-                                                gap: gridGap,
-                                            }}
-                                        >
                                             {showProductsInGrid &&
                                                 (productsList.length === 0 ? (
                                                     <div className="col-span-full py-8 text-center text-slate-500 dark:text-slate-400">

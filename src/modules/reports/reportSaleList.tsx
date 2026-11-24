@@ -463,6 +463,8 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
     ]);
 
     const canEditOrders = hasPermission("orders.edit");
+    /** Mismo permiso que anular operación en caja (`cash.void`). */
+    const canVoidInSalesReport = hasPermission("cash.void");
 
     const isCancelledDocument = (doc: IssuedDocument): boolean =>
         CANCELLATION_STATUSES.has(doc.billingStatus?.toUpperCase?.() || "");
@@ -540,6 +542,13 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
     };
 
     const handleFullAnnulment = async () => {
+        if (!canVoidInSalesReport) {
+            const msg =
+                "No tienes permiso para anular en caja (anulación completa).";
+            setFullAnnulMessage({ type: "error", text: msg });
+            showToast(msg, "error");
+            return;
+        }
         if (!documentForFullAnnul || !fullAnnulReason || !user?.id || !branchId) {
             setFullAnnulMessage({
                 type: "error",
@@ -1383,53 +1392,54 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                                                         </button>
                                                     )}
 
-                                                    {(getVoidConvertMaxDays(
-                                                        doc.document.code,
-                                                    ) === null ||
-                                                        canVoidOrConvertDocument(
-                                                            doc,
-                                                        )) && (
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                if (
-                                                                    !canVoidOrConvertDocument(
-                                                                        doc,
-                                                                    )
-                                                                ) {
-                                                                    showToast(
-                                                                        getVoidConvertBlockedMessage(
-                                                                            doc.emissionDate,
-                                                                            doc
-                                                                                .document
-                                                                                .code,
-                                                                        ),
-                                                                        "error",
-                                                                    );
-                                                                    return;
-                                                                }
-                                                                setDocumentForFullAnnul(
-                                                                    doc,
-                                                                );
-                                                                setFullAnnulReason(
-                                                                    "",
-                                                                );
-                                                                setFullAnnulDescription(
-                                                                    "",
-                                                                );
-                                                                setFullAnnulMessage(
-                                                                    null,
-                                                                );
-                                                                setShowFullAnnulModal(
-                                                                    true,
-                                                                );
-                                                            }}
-                                                            className="h-10 px-4 rounded-xl bg-red-600 text-white text-xs font-black uppercase tracking-widest transition-all hover:bg-red-700 shadow-sm"
-                                                        >
-                                                            Anul. Completa
-                                                        </button>
-                                                    )}
                                                 </>
+                                            )}
+
+                                        {canVoidInSalesReport &&
+                                            isActionableDocument(doc) &&
+                                            (getVoidConvertMaxDays(
+                                                doc.document.code,
+                                            ) === null ||
+                                                canVoidOrConvertDocument(
+                                                    doc,
+                                                )) && (
+                                                <button
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        if (
+                                                            !canVoidOrConvertDocument(
+                                                                doc,
+                                                            )
+                                                        ) {
+                                                            showToast(
+                                                                getVoidConvertBlockedMessage(
+                                                                    doc.emissionDate,
+                                                                    doc
+                                                                        .document
+                                                                        .code,
+                                                                ),
+                                                                "error",
+                                                            );
+                                                            return;
+                                                        }
+                                                        setDocumentForFullAnnul(
+                                                            doc,
+                                                        );
+                                                        setFullAnnulReason("");
+                                                        setFullAnnulDescription(
+                                                            "",
+                                                        );
+                                                        setFullAnnulMessage(
+                                                            null,
+                                                        );
+                                                        setShowFullAnnulModal(
+                                                            true,
+                                                        );
+                                                    }}
+                                                    className="h-10 px-4 rounded-xl bg-red-600 text-white text-xs font-black uppercase tracking-widest transition-all hover:bg-red-700 shadow-sm"
+                                                >
+                                                    Anul. Completa
+                                                </button>
                                             )}
 
                                         <svg

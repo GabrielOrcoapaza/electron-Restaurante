@@ -63,7 +63,7 @@ const LABELS_ES: Record<string, string> = {
   'kardex.view': 'Ver kardex',
   'messages.view': 'Ver mensajes',
   'branch.view': 'Ver sede',
-  'cash.void': 'Anular en caja (operación o ítems)',
+  'cash.void': 'Anulacion(operacion,items,reportes)',
   'cash.register_movements': 'Registrar ingresos y egresos en cierre',
   'cash.change_payment_method': 'Cambiar método de pago (mov. manual)',
   'warehouses.manage': 'Gestionar almacenes',
@@ -95,7 +95,8 @@ const DESCRIPTIONS_ES: Record<string, string> = {
   'kardex.view': 'Ver movimientos de inventario',
   'messages.view': 'Ver mensajes broadcast',
   'branch.view': 'Ver datos de la sede',
-  'cash.void': 'Anular la orden completa o quitar ítems desde la pantalla de cobro',
+  'cash.void':
+    'Anular operación o ítems en caja y anulación completa en reporte de ventas',
   'cash.register_movements': 'Registrar ingresos o egresos manuales al cerrar caja',
   'cash.change_payment_method': 'Elegir método de pago en ingresos/egresos manuales (cierre de caja)',
   'warehouses.manage': 'Crear almacenes, transferir stock entre ellos y entre sucursales',

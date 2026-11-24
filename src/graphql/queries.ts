@@ -1067,16 +1067,19 @@ export const GET_CASH_CLOSURES = gql`
         $userId: ID
         $startDate: Date
         $endDate: Date
+        $cashRegisterId: ID
     ) {
         cashClosures(
             branchId: $branchId
             userId: $userId
             startDate: $startDate
             endDate: $endDate
+            cashRegisterId: $cashRegisterId
         ) {
             id
             closureNumber
             closedAt
+            openedAt
             totalIncome
             totalExpense
             netTotal
@@ -1534,12 +1537,14 @@ export const GET_SALES_REPORT = gql`
         $startDate: Date!
         $endDate: Date!
         $documentId: ID
+        $byCashOpening: Boolean
     ) {
         salesReport(
             branchId: $branchId
             startDate: $startDate
             endDate: $endDate
             documentId: $documentId
+            byCashOpening: $byCashOpening
         ) {
             documents {
                 id
@@ -1663,12 +1668,14 @@ export const GET_SOLD_PRODUCTS_REPORT = gql`
         $startDate: Date!
         $endDate: Date!
         $productId: ID
+        $byCashOpening: Boolean
     ) {
         soldProductsReport(
             branchId: $branchId
             startDate: $startDate
             endDate: $endDate
             productId: $productId
+            byCashOpening: $byCashOpening
         ) {
             products {
                 code

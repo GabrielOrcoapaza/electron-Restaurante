@@ -400,11 +400,10 @@ const ReportClientSales: React.FC = () => {
                             Crédito pendiente por cliente y comprobante
                         </h2>
                         <p className="mt-1 max-w-2xl text-[11px] font-bold leading-relaxed text-slate-500 dark:text-slate-400">
-                            Una fila por cliente y tipo (boleta, factura, nota de venta).
-                            La cantidad indica cuántos documentos al crédito tiene ese
-                            cliente en ese tipo. Busque por nombre o documento para ver
-                            cada comprobante y cambiar el método de pago del crédito
-                            (o pulse el nombre del cliente en la tabla).
+                            Un cuadro por cliente y tipo de comprobante. Busque por
+                            nombre o documento para ver cada comprobante y cambiar el
+                            método de pago del crédito (o pulse el nombre en un
+                            cuadro).
                         </p>
                     </div>
                     <span className="rounded-full bg-amber-50 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
@@ -417,11 +416,11 @@ const ReportClientSales: React.FC = () => {
                 </div>
                 <div className="p-4 sm:p-6">
                     {loading ? (
-                        <div className="flex min-h-[120px] flex-col gap-3">
-                            {Array(3).fill(0).map((_, i) => (
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                            {Array(6).fill(0).map((_, i) => (
                                 <div
                                     key={i}
-                                    className="h-12 animate-pulse rounded-2xl bg-slate-50 dark:bg-slate-800/50"
+                                    className="h-28 animate-pulse rounded-2xl bg-amber-50/80 dark:bg-amber-950/20"
                                 />
                             ))}
                         </div>
@@ -441,63 +440,44 @@ const ReportClientSales: React.FC = () => {
                                 : 'No hay ventas al crédito pendientes en este reporte.'}
                         </p>
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-left text-xs">
-                                <thead>
-                                    <tr className="bg-amber-50/80 text-[9px] font-black uppercase tracking-widest text-amber-900/70 dark:bg-amber-950/30 dark:text-amber-200/80">
-                                        <th className="px-4 py-3">Última fecha</th>
-                                        <th className="px-4 py-3">Cliente</th>
-                                        <th className="px-4 py-3">Tipo comprobante</th>
-                                        <th className="px-4 py-3 text-center">Cantidad</th>
-                                        <th className="px-4 py-3">Comprobantes</th>
-                                        <th className="px-4 py-3 text-right">Total crédito</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-amber-50 dark:divide-amber-950/30">
-                                    {creditVoucherGroups.map((group) => (
-                                        <tr
-                                            key={group.groupKey}
-                                            className="hover:bg-amber-50/40 dark:hover:bg-amber-950/20"
-                                        >
-                                            <td className="whitespace-nowrap px-4 py-3 font-bold text-slate-500">
-                                                {group.lastEmissionDate}{' '}
-                                                {group.lastEmissionTime?.slice(0, 5)}
-                                            </td>
-                                            <td className="px-4 py-3">
-                                                <button
-                                                    type="button"
-                                                    onClick={() => handleFocusClient(group)}
-                                                    className="flex flex-col text-left transition-colors hover:text-teal-600 dark:hover:text-teal-400"
-                                                    title="Filtrar por este cliente"
-                                                >
-                                                    <span className="font-bold text-slate-800 underline decoration-dotted underline-offset-2 dark:text-slate-100">
-                                                        {group.clientName}
-                                                    </span>
-                                                    {group.clientDocumentNumber && (
-                                                        <span className="text-[10px] text-slate-400">
-                                                            {group.clientDocumentNumber}
-                                                        </span>
-                                                    )}
-                                                </button>
-                                            </td>
-                                            <td className="px-4 py-3 font-bold text-slate-700 dark:text-slate-200">
-                                                {group.voucherTypeLabel}
-                                            </td>
-                                            <td className="px-4 py-3 text-center">
-                                                <span className="inline-flex min-w-[2rem] items-center justify-center rounded-full bg-amber-100 px-2 py-0.5 text-sm font-black text-amber-900 dark:bg-amber-900/40 dark:text-amber-100">
-                                                    {group.documentCount}
-                                                </span>
-                                            </td>
-                                            <td className="max-w-[220px] px-4 py-3 text-[10px] font-bold text-slate-500">
-                                                {group.comprobantes.join(', ')}
-                                            </td>
-                                            <td className="px-4 py-3 text-right font-black text-slate-800 dark:text-slate-100">
-                                                {currencyFormatter.format(group.totalAmount)}
-                                            </td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
+                        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                            {creditVoucherGroups.map((group) => (
+                                <button
+                                    key={group.groupKey}
+                                    type="button"
+                                    onClick={() => handleFocusClient(group)}
+                                    title="Ver detalle de este cliente"
+                                    className="flex flex-col rounded-2xl border border-amber-100 bg-amber-50 p-3 text-left transition-all hover:border-amber-200 hover:shadow-md dark:border-amber-900/40 dark:bg-amber-950/30 dark:hover:border-amber-700/60"
+                                >
+                                    <span className="line-clamp-2 text-[11px] font-black leading-tight text-slate-800 dark:text-slate-100">
+                                        {group.clientName}
+                                    </span>
+                                    {group.clientDocumentNumber && (
+                                        <span className="mt-0.5 truncate text-[9px] font-bold text-slate-400">
+                                            {group.clientDocumentNumber}
+                                        </span>
+                                    )}
+                                    <span className="mt-2 text-[9px] font-black uppercase tracking-tighter text-slate-500 dark:text-slate-400">
+                                        Última fecha
+                                    </span>
+                                    <span className="text-[10px] font-bold text-slate-600 dark:text-slate-300">
+                                        {group.lastEmissionDate}{' '}
+                                        {group.lastEmissionTime?.slice(0, 5)}
+                                    </span>
+                                    <span className="mt-2 text-[9px] font-black uppercase tracking-tighter text-slate-500 dark:text-slate-400">
+                                        Documentos pend.
+                                    </span>
+                                    <span className="text-sm font-black text-amber-800 dark:text-amber-200">
+                                        {group.documentCount}
+                                    </span>
+                                    <span className="mt-2 text-[9px] font-black uppercase tracking-tighter opacity-70 text-slate-500 dark:text-slate-400">
+                                        Total
+                                    </span>
+                                    <span className="text-[13px] font-black text-yellow-700 dark:text-yellow-400">
+                                        {currencyFormatter.format(group.totalAmount)}
+                                    </span>
+                                </button>
+                            ))}
                         </div>
                     )}
                 </div>
