@@ -11,15 +11,12 @@ export function shouldShowProductStock(p: ProductStockInfo): boolean {
     return Boolean(p.managesStock);
 }
 
+import { formatQuantityUpToFourDecimals } from "./quantityFourDecimals";
+
 export function formatProductStockQty(
     stock: number | null | undefined,
 ): string {
-    const n = Number(stock ?? 0);
-    if (!Number.isFinite(n)) return "0";
-    if (Math.abs(n - Math.round(n)) < 0.0001) {
-        return String(Math.round(n));
-    }
-    return n.toFixed(2).replace(/\.?0+$/, "");
+    return formatQuantityUpToFourDecimals(stock ?? 0);
 }
 
 export function productStockLabel(p: ProductStockInfo): string | null {

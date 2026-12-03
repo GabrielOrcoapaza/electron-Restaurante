@@ -1,4 +1,5 @@
 import React from 'react';
+import { formatQuantityUpToFourDecimals } from '../../utils/quantityFourDecimals';
 
 const currencyFormatter = new Intl.NumberFormat('es-PE', {
   style: 'currency',
@@ -148,7 +149,8 @@ const PurchaseModal: React.FC<PurchaseModalProps> = ({ isOpen, onClose, purchase
                             <td className="px-4 py-3 font-bold text-slate-700 dark:text-slate-200">{detail.product?.name ?? '—'}</td>
                             <td className="px-4 py-3 text-center">
                               <span className="font-bold text-slate-600 dark:text-slate-400">
-                                {detail.quantity} {detail.unitMeasure}
+                                {formatQuantityUpToFourDecimals(detail.quantity)}{' '}
+                                {detail.unitMeasure}
                               </span>
                             </td>
                             <td className="px-4 py-3 text-right text-slate-500">{currencyFormatter.format(detail.unitPrice)}</td>

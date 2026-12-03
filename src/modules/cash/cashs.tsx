@@ -288,6 +288,7 @@ const Cashs: React.FC = () => {
     const [historyEndDate, setHistoryEndDate] = useState(() =>
         getTodayDateInput(),
     );
+    const [historyByCashOpening, setHistoryByCashOpening] = useState(false);
     const [pendingConfirm, setPendingConfirm] =
         useState<PendingConfirmAction | null>(null);
     const [confirmLoading, setConfirmLoading] = useState(false);
@@ -364,8 +365,11 @@ const Cashs: React.FC = () => {
     } = useQuery(GET_CASH_CLOSURES, {
         variables: {
             branchId,
+            cashRegisterId: selectedRegister?.id ?? null,
             startDate: historyStartDate,
             endDate: historyEndDate,
+            byCashOpening:
+                allowCashOpenings && historyByCashOpening ? true : false,
         },
         skip:
             !branchId ||
@@ -2479,6 +2483,30 @@ const Cashs: React.FC = () => {
                                                 : "Seleccione una caja"}
                                         </p>
                                     </div>
+                                    {allowCashOpenings && (
+                                        <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-100 bg-slate-50/80 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+                                            <input
+                                                type="checkbox"
+                                                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                                checked={historyByCashOpening}
+                                                onChange={(e) =>
+                                                    setHistoryByCashOpening(
+                                                        e.target.checked,
+                                                    )
+                                                }
+                                            />
+                                            <span>
+                                                <span className="text-[11px] font-black text-slate-800 dark:text-slate-100">
+                                                    Por apertura de caja
+                                                </span>
+                                                <span className="mt-0.5 block text-[10px] font-medium leading-snug text-slate-500 dark:text-slate-400">
+                                                    {historyByCashOpening
+                                                        ? "Aperturas entre Desde y Hasta (alineado al reporte de ventas)."
+                                                        : "Fecha del cierre (comportamiento habitual)."}
+                                                </span>
+                                            </span>
+                                        </label>
+                                    )}
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className="flex flex-col gap-1">
                                             <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
@@ -2581,9 +2609,12 @@ const Cashs: React.FC = () => {
                                                                 }
                                                             </span>
                                                             <span className="text-[10px] font-medium text-slate-500">
-                                                                {formatLocalDateYYYYMMDD(
-                                                                    closure.closedAt,
-                                                                )}
+                                                                {allowCashOpenings &&
+                                                                closure.openedAt
+                                                                    ? `Apert. ${formatLocalDateYYYYMMDD(closure.openedAt)} · Cierre ${formatLocalDateYYYYMMDD(closure.closedAt)}`
+                                                                    : formatLocalDateYYYYMMDD(
+                                                                          closure.closedAt,
+                                                                      )}
                                                             </span>
                                                         </div>
                                                         <span

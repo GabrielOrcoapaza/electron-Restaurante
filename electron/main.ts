@@ -101,21 +101,38 @@ log.transports.console.level = "debug";
 
 const isDev = process.env.NODE_ENV === "development" || !app.isPackaged;
 
-/** Mismo id que "build.appId" en package.json. Windows agrupa la barra de tareas con este valor. */
-const APP_USER_MODEL_ID = "com.mirestaurante.restaurante";
-
+/**
+ * En Windows, AppUserModelId + setAppDetails pueden dejar el botón de la barra en blanco
+ * aunque el .ico exista. La barra debe tomar el icono embebido en SumApp.exe (electron-builder).
+ * En electron:dev el proceso es electron.exe: tampoco forzamos AUMID.
+ */
 function appIconCandidates(): string[] {
+    const execDir = path.dirname(process.execPath);
+    const resources = process.resourcesPath;
+
+    if (app.isPackaged) {
+        return [
+            path.join(resources, "SumApp.ico"),
+            path.join(execDir, "resources", "SumApp.ico"),
+            path.join(
+                resources,
+                "app.asar.unpacked",
+                "dist-electron",
+                "SumApp.ico",
+            ),
+            path.join(__dirname, "SumApp.ico"),
+        ];
+    }
     return [
-        path.join(__dirname, "SumApp.ico"),
         path.join(__dirname, "../public/SumApp.ico"),
-        path.join(process.resourcesPath, "SumApp.ico"),
+        path.join(__dirname, "../public/SumApp.png"),
+        path.join(__dirname, "SumApp.ico"),
     ];
 }
 
-/** Ruta absoluta del .ico. En Windows la barra de tareas solo acepta un archivo .ico, no la imagen de la ventana. */
 function resolveAppIconPath(): string | undefined {
     for (const iconPath of appIconCandidates()) {
-        if (fs.existsSync(iconPath)) return iconPath;
+        if (fs.existsSync(iconPath)) return path.resolve(iconPath);
     }
     return undefined;
 }
@@ -123,7 +140,10 @@ function resolveAppIconPath(): string | undefined {
 function resolveAppIcon(): NativeImage | undefined {
     const iconPath = resolveAppIconPath();
     if (!iconPath) {
-        log.warn("[main] No se encontró SumApp.ico en:", appIconCandidates().join(", "));
+        log.warn(
+            "[main] No se encontró SumApp.ico en:",
+            appIconCandidates().join(", "),
+        );
         return undefined;
     }
 
@@ -137,32 +157,21 @@ function resolveAppIcon(): NativeImage | undefined {
     return image;
 }
 
-/**
- * La opción `icon` de BrowserWindow solo pinta el icono de la barra de título.
- * En Windows la barra de tareas usa el icono del .exe, salvo que se indique
- * appIconPath con setAppDetails. Sin eso, al fijar AppUserModelId el botón queda en blanco.
- */
-function applyWindowsTaskbarIcon(win: BrowserWindow): void {
+function logWindowsTaskbarStrategy(): void {
     if (process.platform !== "win32") return;
 
-    const iconPath = resolveAppIconPath();
-    if (!iconPath) return;
-
-    try {
-        win.setAppDetails({
-            appId: APP_USER_MODEL_ID,
-            appIconPath: iconPath,
-            appIconIndex: 0,
-            relaunchDisplayName: "SumApp",
-        });
-        log.info("[main] Icono de barra de tareas:", iconPath);
-    } catch (err) {
-        log.warn("[main] No se pudo asignar el icono de la barra de tareas:", err);
+    if (app.isPackaged) {
+        log.info(
+            "[main] Barra de tareas: icono del SumApp.exe (sin AppUserModelId ni setAppDetails).",
+            "Ejecutable:",
+            process.execPath,
+        );
+        return;
     }
-}
 
-if (process.platform === "win32") {
-    app.setAppUserModelId(APP_USER_MODEL_ID);
+    log.info(
+        "[main] Modo desarrollo: barra con electron.exe; ventana usa SumApp.ico.",
+    );
 }
 
 /** Tras abrir: maximizar al inicio; el botón maximizar permanece habilitado. */
@@ -521,6 +530,7 @@ function createWindow() {
         minWidth,
         minHeight,
         maximizable: true,
+        show: false,
         title: "SumApp",
         ...(appIcon ? { icon: appIcon } : {}),
         webPreferences: {
@@ -533,7 +543,6 @@ function createWindow() {
     });
 
     mainWindowRef = mainWindow;
-    applyWindowsTaskbarIcon(mainWindow);
 
     mainWindow.webContents.setWindowOpenHandler(({ url }) => {
         const target = String(url || "").trim();
@@ -972,6 +981,7 @@ app.whenReady().then(() => {
         );
     }
 
+    logWindowsTaskbarStrategy();
     createWindow();
 
     app.on("activate", () => {

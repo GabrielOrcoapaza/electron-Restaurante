@@ -10,6 +10,7 @@ import {
     type StockImportParseError,
     type StockImportRow,
 } from "./importStockExcel";
+import { formatQuantityUpToFourDecimals } from "../../utils/quantityFourDecimals";
 
 interface ImportStockModalProps {
     branchId: string;
@@ -30,7 +31,7 @@ type RowResult = {
     newSalePrice?: number | null;
 };
 
-const formatNumber = (value: number | null | undefined) => {
+const formatMoney = (value: number | null | undefined) => {
     const n = Number(value);
     if (isNaN(n)) return "—";
     return n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -252,18 +253,20 @@ const ImportStockModal: React.FC<ImportStockModalProps> = ({
                                                                 )}
                                                             </td>
                                                             <td className="px-4 py-2 text-right text-slate-400">
-                                                                {formatNumber(product?.currentStock)}
+                                                                {formatQuantityUpToFourDecimals(
+                                                                    product?.currentStock ?? 0,
+                                                                )}
                                                             </td>
                                                             <td className="px-4 py-2 text-right font-black text-indigo-600 dark:text-indigo-400">
-                                                                {formatNumber(r.newQuantity)}
+                                                                {formatQuantityUpToFourDecimals(r.newQuantity)}
                                                             </td>
                                                             <td className="px-4 py-2 text-right text-slate-400">
-                                                                {r.unitCost ? formatNumber(r.unitCost) : "—"}
+                                                                {r.unitCost ? formatMoney(r.unitCost) : "—"}
                                                             </td>
                                                             <td className="px-4 py-2 text-right text-slate-400">
                                                                 {r.salePrice ? (
                                                                     <span className="font-black text-indigo-600 dark:text-indigo-400">
-                                                                        {formatNumber(r.salePrice)}
+                                                                        {formatMoney(r.salePrice)}
                                                                     </span>
                                                                 ) : (
                                                                     "—"
@@ -316,12 +319,12 @@ const ImportStockModal: React.FC<ImportStockModalProps> = ({
                                                 </td>
                                                 <td className="px-4 py-2 text-slate-500">
                                                     {r.oldQuantity != null && r.newQuantity != null
-                                                        ? `${formatNumber(r.oldQuantity)} → ${formatNumber(r.newQuantity)}`
+                                                        ? `${formatQuantityUpToFourDecimals(r.oldQuantity ?? 0)} → ${formatQuantityUpToFourDecimals(r.newQuantity ?? 0)}`
                                                         : "—"}
                                                 </td>
                                                 <td className="px-4 py-2 text-slate-500">
                                                     {r.oldSalePrice != null && r.newSalePrice != null
-                                                        ? `${formatNumber(r.oldSalePrice)} → ${formatNumber(r.newSalePrice)}`
+                                                        ? `${formatMoney(r.oldSalePrice)} → ${formatMoney(r.newSalePrice)}`
                                                         : "—"}
                                                 </td>
                                                 <td

@@ -1,6 +1,10 @@
 import React, { useMemo } from "react";
 import { useQuery } from "@apollo/client";
-import { GET_PAYMENTS_BY_CLOSURE } from "../../graphql/queries";
+import {
+    GET_CASH_CLOSURE_DETAIL,
+    GET_PAYMENTS_BY_CLOSURE,
+} from "../../graphql/queries";
+import { useAuth } from "../../hooks/useAuth";
 import {
     getPaymentMethodLabel,
     normalizePaymentMethodCode,
@@ -10,6 +14,7 @@ export interface CashClosureForDetail {
     id: string;
     closureNumber: number;
     closedAt: string;
+    openedAt?: string;
     totalIncome: number;
     totalExpense: number;
     netTotal: number;
@@ -138,11 +143,40 @@ const CashDetailModal: React.FC<CashDetailModalProps> = ({
     onReprint,
     reprintingClosureId,
 }) => {
+    const { companyData } = useAuth();
+    const allowCashOpenings = Boolean(
+        companyData?.branch?.allowCashOpenings,
+    );
+
     const { data, loading } = useQuery(GET_PAYMENTS_BY_CLOSURE, {
         variables: { cashClosureId: closure?.id ?? "" },
         skip: !isOpen || !closure?.id,
         fetchPolicy: "network-only",
     });
+
+    const { data: closureDetailData, loading: loadingClosureDetail } =
+        useQuery(GET_CASH_CLOSURE_DETAIL, {
+            variables: { closureId: closure?.id ?? "" },
+            skip: !isOpen || !closure?.id || !allowCashOpenings,
+            fetchPolicy: "cache-first",
+        });
+
+    const closureDetail = closureDetailData?.cashClosureDetail;
+    const sessionOpeningAmount = allowCashOpenings
+        ? Number(
+              closureDetail?.openingAmount ??
+                  closureDetail?.opening_amount ??
+                  0,
+          )
+        : null;
+    const sessionOpenedAt =
+        closureDetail?.openedAt ??
+        closureDetail?.opened_at ??
+        closure?.openedAt;
+    const showSessionOpening =
+        allowCashOpenings &&
+        !loadingClosureDetail &&
+        Boolean(closureDetail);
 
     const payments: PaymentMovement[] =
         data?.paymentsByClosure ?? data?.payments_by_closure ?? [];
@@ -251,12 +285,46 @@ const CashDetailModal: React.FC<CashDetailModalProps> = ({
                                             <span className="text-xs font-medium text-slate-500">Fecha Cierre:</span>
                                             <span className="text-sm font-bold text-slate-700 dark:text-slate-200">{formatDate(closure.closedAt)}</span>
                                         </div>
+                                        {allowCashOpenings &&
+                                            loadingClosureDetail && (
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-medium text-slate-500">
+                                                        Apertura:
+                                                    </span>
+                                                    <span className="text-xs font-medium text-slate-400">
+                                                        Cargando…
+                                                    </span>
+                                                </div>
+                                            )}
+                                        {showSessionOpening && sessionOpenedAt && (
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-medium text-slate-500">
+                                                    Fecha Apertura:
+                                                </span>
+                                                <span className="text-sm font-bold text-slate-700 dark:text-slate-200">
+                                                    {formatDate(sessionOpenedAt)}
+                                                </span>
+                                            </div>
+                                        )}
                                     </div>
                                 </div>
 
                                 <div className="flex flex-col gap-4 rounded-3xl border border-slate-100 bg-white p-6 shadow-sm dark:border-slate-800 dark:bg-slate-800/40">
                                     <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Balance de Efectivo</span>
                                     <div className="flex flex-col gap-2">
+                                        {showSessionOpening &&
+                                            sessionOpeningAmount !== null && (
+                                                <div className="flex items-center justify-between">
+                                                    <span className="text-xs font-medium text-sky-600 dark:text-sky-500">
+                                                        Monto apertura:
+                                                    </span>
+                                                    <span className="text-sm font-black text-sky-700 dark:text-sky-400">
+                                                        {currencyFormatter.format(
+                                                            sessionOpeningAmount,
+                                                        )}
+                                                    </span>
+                                                </div>
+                                            )}
                                         <div className="flex items-center justify-between">
                                             <span className="text-xs font-medium text-emerald-600 dark:text-emerald-500">Total Ingresos:</span>
                                             <span className="text-sm font-black text-emerald-700 dark:text-emerald-400">{currencyFormatter.format(totalIncome)}</span>

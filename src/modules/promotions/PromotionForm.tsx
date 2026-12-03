@@ -44,6 +44,9 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
     const [newPhotoBase64, setNewPhotoBase64] = useState<string | null>(null);
     const [newPhotoPreview, setNewPhotoPreview] = useState<string | null>(null);
     const [photoRemoved, setPhotoRemoved] = useState(false);
+    const [weekdayRangeAnchor, setWeekdayRangeAnchor] = useState<number | null>(
+        null,
+    );
     const photoInputRef = useRef<HTMLInputElement>(null);
 
     const existingPhotoSrc =
@@ -69,8 +72,27 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
             setNewPhotoPreview(null);
             setPhotoRemoved(false);
             if (photoInputRef.current) photoInputRef.current.value = '';
+            setWeekdayRangeAnchor(null);
         }
     }, [initialData]);
+
+    const handleWeekdayButton = (day: number) => {
+        if (weekdayRangeAnchor === null) {
+            patch({ weekdayFrom: day, weekdayTo: day });
+            setWeekdayRangeAnchor(day);
+            return;
+        }
+        const from = Math.min(weekdayRangeAnchor, day);
+        const to = Math.max(weekdayRangeAnchor, day);
+        patch({ weekdayFrom: from, weekdayTo: to });
+        setWeekdayRangeAnchor(null);
+    };
+
+    const isWeekdayInRange = (day: number) => {
+        const { weekdayFrom: from, weekdayTo: to } = formData;
+        if (from <= to) return day >= from && day <= to;
+        return day >= from || day <= to;
+    };
 
     useEffect(() => {
         if (!branchId || giftSearch.trim().length < 2) return;
@@ -91,15 +113,6 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
 
     const patch = (patchData: Partial<PromotionFormData>) => {
         setFormData((prev) => ({ ...prev, ...patchData }));
-    };
-
-    const toggleDay = (day: number) => {
-        setFormData((prev) => ({
-            ...prev,
-            daysOfWeek: prev.daysOfWeek.includes(day)
-                ? prev.daysOfWeek.filter((d) => d !== day)
-                : [...prev.daysOfWeek, day],
-        }));
     };
 
     const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -341,14 +354,17 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
                 <span className="mb-2 block text-sm font-medium text-slate-600 dark:text-slate-300">
                     Días de la semana
                 </span>
+                <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
+                    Toca el primer día y luego el último del rango (ej. Lu y Vi).
+                </p>
                 <div className="flex flex-wrap gap-2">
                     {DAY_LABELS.map((day) => {
-                        const active = formData.daysOfWeek.includes(day.value);
+                        const active = isWeekdayInRange(day.value);
                         return (
                             <button
                                 key={day.value}
                                 type="button"
-                                onClick={() => toggleDay(day.value)}
+                                onClick={() => handleWeekdayButton(day.value)}
                                 className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                                     active
                                         ? 'bg-indigo-600 text-white'

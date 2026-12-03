@@ -9,6 +9,7 @@ import {
     GET_WAREHOUSES_BY_BRANCH,
 } from "../../graphql/queries";
 import { formatLocalDateYYYYMMDD } from "../../utils/localDateTime";
+import { formatQuantityUpToFourDecimals } from "../../utils/quantityFourDecimals";
 import { isKardexPurchaseProductType } from "../../constants/productTypes";
 import { useLazyQuery } from "@apollo/client";
 import { useEffect } from "react";
@@ -254,13 +255,6 @@ const Kardex: React.FC = () => {
             default:
                 return "bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-400";
         }
-    };
-
-    const formatNumber = (value: number, decimals: number = 4) => {
-        return new Intl.NumberFormat("es-PE", {
-            minimumFractionDigits: decimals,
-            maximumFractionDigits: decimals,
-        }).format(value);
     };
 
     if (!branchId) {
@@ -593,7 +587,7 @@ const Kardex: React.FC = () => {
                                                 className={`px-6 py-4 text-center font-black ${qty < 0 ? "text-rose-500" : "text-emerald-500"}`}
                                             >
                                                 {qty > 0 ? "+" : ""}
-                                                {formatNumber(qty, 2)}
+                                                {formatQuantityUpToFourDecimals(qty)}
                                             </td>
                                             <td className="px-6 py-4 text-right font-medium text-slate-500">
                                                 {currencyFormatter.format(
@@ -606,11 +600,9 @@ const Kardex: React.FC = () => {
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 text-center font-black text-blue-600 dark:text-blue-400">
-                                                {formatNumber(
-                                                    balanceAfterMovementId[
-                                                        m.id
-                                                    ] ?? 0,
-                                                    2,
+                                                {formatQuantityUpToFourDecimals(
+                                                    balanceAfterMovementId[m.id] ??
+                                                        0,
                                                 )}
                                             </td>
                                             <td className="px-6 py-4 font-bold text-slate-500">

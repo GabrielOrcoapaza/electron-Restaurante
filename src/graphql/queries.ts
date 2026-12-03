@@ -1068,6 +1068,7 @@ export const GET_CASH_CLOSURES = gql`
         $startDate: Date
         $endDate: Date
         $cashRegisterId: ID
+        $byCashOpening: Boolean
     ) {
         cashClosures(
             branchId: $branchId
@@ -1075,6 +1076,7 @@ export const GET_CASH_CLOSURES = gql`
             startDate: $startDate
             endDate: $endDate
             cashRegisterId: $cashRegisterId
+            byCashOpening: $byCashOpening
         ) {
             id
             closureNumber

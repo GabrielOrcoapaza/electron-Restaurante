@@ -18,6 +18,13 @@ import {
   getProductTypeLabel,
   isKardexPurchaseProductType,
 } from '../../constants/productTypes';
+import {
+  QUANTITY_FOUR_DECIMALS,
+  formatQuantityUpToFourDecimals,
+  parseQuantityToFourDecimalNumber,
+  quantityDecimalPlaces,
+  sanitizeFourDecimalQuantityInput,
+} from '../../utils/quantityFourDecimals';
 
 const currencyFormatter = new Intl.NumberFormat('es-PE', {
   style: 'currency',
@@ -370,16 +377,23 @@ const Purchase: React.FC = () => {
     allProductsByBranch.find((p: any) => p.id === id);
 
   const handleAddProduct = () => {
-    if (!selectedProductId || !quantity || parseFloat(quantity) <= 0) {
+    const qty = parseQuantityToFourDecimalNumber(quantity);
+    if (!selectedProductId || !quantity || isNaN(qty) || qty <= 0) {
       setMessage({ type: 'error', text: 'Selecciona un producto y una cantidad válida' });
+      setTimeout(() => setMessage(null), 3000);
+      return;
+    }
+    if (quantityDecimalPlaces(quantity) > QUANTITY_FOUR_DECIMALS) {
+      setMessage({
+        type: 'error',
+        text: `La cantidad admite hasta ${QUANTITY_FOUR_DECIMALS} decimales`,
+      });
       setTimeout(() => setMessage(null), 3000);
       return;
     }
 
     const product = findProductById(selectedProductId);
     if (!product) return;
-
-    const qty = parseFloat(quantity);
     const price = unitPrice ? parseFloat(unitPrice) : product.purchasePrice;
     const subtotal = qty * price;
 
@@ -782,14 +796,15 @@ const Purchase: React.FC = () => {
 
               <div className="lg:col-span-2">
                 <label className="mb-2 px-1 block text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                  Cantidad
+                  Cantidad <span className="font-semibold normal-case tracking-normal text-slate-400">(hasta 4 decimales)</span>
                 </label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
+                  autoComplete="off"
                   value={quantity}
-                  onChange={(e) => setQuantity(e.target.value)}
-                  min="0.01"
-                  step="0.01"
+                  onChange={(e) => setQuantity(sanitizeFourDecimalQuantityInput(e.target.value))}
+                  placeholder="Ej: 0.5555"
                   className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 outline-none transition-all focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                 />
               </div>
@@ -864,7 +879,8 @@ const Purchase: React.FC = () => {
                         </td>
                         <td className="px-6 py-4 text-center">
                           <span className="inline-flex items-center rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-black text-indigo-700 dark:bg-indigo-900/20 dark:text-indigo-400">
-                            {detail.quantity} {detail.unitMeasure}
+                            {formatQuantityUpToFourDecimals(detail.quantity)}{' '}
+                            {detail.unitMeasure}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-right text-slate-600 dark:text-slate-400">

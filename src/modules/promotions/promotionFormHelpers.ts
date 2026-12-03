@@ -4,8 +4,8 @@ import type {
     ScopeFormItem,
 } from '../../types/promotions';
 import {
-    parseDaysOfWeek,
-    serializeDaysOfWeek,
+    parseWeekdayRange,
+    serializeWeekdayRange,
     timeToInput,
 } from '../../types/promotions';
 
@@ -92,7 +92,10 @@ export function promotionToFormData(promo: IPromotion & Record<string, any>): Pr
         isActive: promo.isActive ?? true,
         validFrom: promo.validFrom || '',
         validTo: promo.validTo || '',
-        daysOfWeek: parseDaysOfWeek(promo.daysOfWeek),
+        ...(() => {
+            const { from, to } = parseWeekdayRange(promo.daysOfWeek);
+            return { weekdayFrom: from, weekdayTo: to };
+        })(),
         timeFrom: timeToInput(promo.timeFrom),
         timeTo: timeToInput(promo.timeTo),
         discountPercent:
@@ -130,7 +133,10 @@ export function buildPromotionVariables(
         isActive: formData.isActive,
         validFrom: formData.validFrom,
         validTo: formData.validTo || null,
-        daysOfWeek: serializeDaysOfWeek(formData.daysOfWeek),
+        daysOfWeek: serializeWeekdayRange(
+            formData.weekdayFrom,
+            formData.weekdayTo,
+        ),
         timeFrom: formData.timeFrom || null,
         timeTo: formData.timeTo || null,
         discountPercent: formData.discountPercent
@@ -223,6 +229,19 @@ export function buildScopeInputs(
 export function validatePromotionForm(formData: PromotionFormData): string | null {
     if (!formData.name.trim()) return 'El nombre es obligatorio.';
     if (!formData.validFrom) return 'La fecha de inicio es obligatoria.';
+
+    const from = formData.weekdayFrom;
+    const to = formData.weekdayTo;
+    if (
+        !Number.isFinite(from) ||
+        !Number.isFinite(to) ||
+        from < 1 ||
+        from > 7 ||
+        to < 1 ||
+        to > 7
+    ) {
+        return 'Selecciona un rango de días válido.';
+    }
 
     if (formData.promotionType === 'DISCOUNT_PERCENT') {
         const pct = parseFloat(formData.discountPercent);

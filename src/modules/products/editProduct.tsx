@@ -20,6 +20,12 @@ import {
     productTypeHasStockFields,
     productTypeNeedsCategory,
 } from "../../constants/productTypes";
+import {
+    QUANTITY_FOUR_DECIMALS,
+    parseQuantityToFourDecimalNumber,
+    quantityDecimalPlaces,
+    sanitizeFourDecimalQuantityInput,
+} from "../../utils/quantityFourDecimals";
 
 interface ProductSubcategoryNested {
     id: string;
@@ -328,9 +334,18 @@ const EditProduct: React.FC<EditProductProps> = ({
 
         // Stock actual (con «Editar stock» activo)
         if (enableStockEdit && isStockManagedType) {
-            const currentStockFloat = formData.currentStock
-                ? parseFloat(formData.currentStock)
-                : 0;
+            if (
+                quantityDecimalPlaces(formData.currentStock) > QUANTITY_FOUR_DECIMALS
+            ) {
+                showToast(
+                    `El stock admite hasta ${QUANTITY_FOUR_DECIMALS} decimales`,
+                    "error",
+                );
+                return;
+            }
+            const currentStockFloat = parseQuantityToFourDecimalNumber(
+                formData.currentStock || "0",
+            );
             if (currentStockFloat !== (product.currentStock || 0)) {
                 variables.currentStock = currentStockFloat;
             }
@@ -988,14 +1003,22 @@ const EditProduct: React.FC<EditProductProps> = ({
                                         />
                                     </label>
                                     <input
-                                        type="number"
+                                        type="text"
+                                        inputMode="decimal"
+                                        autoComplete="off"
                                         name="currentStock"
                                         value={formData.currentStock}
-                                        onChange={handleChange}
+                                        onChange={(e) =>
+                                            setFormData((prev) => ({
+                                                ...prev,
+                                                currentStock:
+                                                    sanitizeFourDecimalQuantityInput(
+                                                        e.target.value,
+                                                    ),
+                                            }))
+                                        }
                                         disabled={!enableStockEdit}
-                                        min="0"
-                                        step="0.01"
-                                        placeholder="0"
+                                        placeholder="Ej: 0.5555"
                                         className={`${fieldClass} disabled:cursor-not-allowed ${
                                             enableStockEdit
                                                 ? ""

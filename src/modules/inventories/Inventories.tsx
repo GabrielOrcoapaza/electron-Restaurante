@@ -11,6 +11,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { normalizeProductUnitMeasure } from "../../constants/productUnitMeasures";
 import { getFullImageUrl } from "../../utils/getFullImageUrl";
 import ImportStockModal from "./ImportStockModal";
+import { formatQuantityUpToFourDecimals } from "../../utils/quantityFourDecimals";
 
 interface Product {
     id: string;
@@ -49,14 +50,10 @@ interface Category {
     subcategories?: Subcategory[];
 }
 
-// Helper para formatear números de forma segura
-const formatNumber = (value: any, decimals: number = 2) => {
+const formatStockQty = (value: unknown) => {
     const n = Number(value);
-    if (isNaN(n)) return "0.00";
-    return n.toLocaleString("es-PE", {
-        minimumFractionDigits: decimals,
-        maximumFractionDigits: decimals,
-    });
+    if (isNaN(n)) return "0";
+    return formatQuantityUpToFourDecimals(n);
 };
 
 const getSafeNumber = (value: any, defaultValue: number = 0): number => {
@@ -604,7 +601,7 @@ const Inventories: React.FC = () => {
                                                     <span
                                                         className={`text-base font-black ${status.color}`}
                                                     >
-                                                        {formatNumber(
+                                                        {formatStockQty(
                                                             displayStock,
                                                         )}
                                                     </span>
@@ -613,13 +610,13 @@ const Inventories: React.FC = () => {
                                                     <div className="flex flex-col items-center">
                                                         <span className="text-[10px] font-bold text-slate-400">
                                                             Mín:{" "}
-                                                            {formatNumber(
+                                                            {formatStockQty(
                                                                 p.stockMin,
                                                             )}
                                                         </span>
                                                         <span className="text-[10px] font-bold text-slate-400">
                                                             Máx:{" "}
-                                                            {formatNumber(
+                                                            {formatStockQty(
                                                                 p.stockMax,
                                                             )}
                                                         </span>

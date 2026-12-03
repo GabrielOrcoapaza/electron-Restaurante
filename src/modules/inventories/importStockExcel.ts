@@ -1,5 +1,10 @@
 import * as XLSX from "xlsx";
 import { exportToExcel } from "../../utils/exportToExcel";
+import {
+    QUANTITY_FOUR_DECIMALS,
+    parseQuantityToFourDecimalNumber,
+    quantityDecimalPlaces,
+} from "../../utils/quantityFourDecimals";
 
 export type ImportableProduct = {
     id: string;
@@ -160,13 +165,25 @@ export async function parseStockImportExcel(
             return;
         }
 
+        const qtyRaw = String(normalized["cantidad_nueva"] ?? "")
+            .trim()
+            .replace(",", ".");
+        if (quantityDecimalPlaces(qtyRaw) > QUANTITY_FOUR_DECIMALS) {
+            errors.push({
+                rowNumber,
+                message: `Fila ${rowNumber} (${code}): máximo ${QUANTITY_FOUR_DECIMALS} decimales en cantidad_nueva.`,
+            });
+            return;
+        }
+        const qtyFinal = parseQuantityToFourDecimalNumber(qtyRaw);
+
         const unitCostRaw = parseNumber(normalized["costo_unitario"]);
         const salePriceRaw = parseNumber(normalized["precio_venta_nuevo"]);
 
         rows.push({
             rowNumber,
             productCode: code,
-            newQuantity,
+            newQuantity: qtyFinal,
             unitCost: unitCostRaw !== null && unitCostRaw > 0 ? unitCostRaw : undefined,
             salePrice: salePriceRaw !== null && salePriceRaw > 0 ? salePriceRaw : undefined,
         });

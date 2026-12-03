@@ -112,18 +112,13 @@ function readSunatOperationId(
 }
 
 /**
- * ID para /operations/print_invoice/{id}/ en tuf4ctur4.
- * Factura/boleta: sunat_operation_id (OperationId de facturación electrónica).
- * Nota de venta u otros: id local del IssuedDocument como respaldo.
+ * ID para /operations/print_invoice/{id}/ en tuf4ctur4 (mismo criterio que el app Android:
+ * solo cuando existe sunat_operation_id del facturador).
  */
 export function resolvePrintInvoiceId(
 	doc: IssuedDocumentSunatSource,
 ): string | null {
-	if (isElectronicBillingDocumentCode(doc.document?.code)) {
-		return readSunatOperationId(doc);
-	}
-	const localId = String(doc.id ?? "").trim();
-	return localId || null;
+	return readSunatOperationId(doc);
 }
 
 export function resolveIssuedDocumentLocalId(
@@ -133,14 +128,11 @@ export function resolveIssuedDocumentLocalId(
 	return id || null;
 }
 
-/** Comprobante oficial disponible en tuf4ctur4. */
+/** PDF oficial en tuf4ctur4: solo con OperationId de facturación (como hasExt en Android). */
 export function canOpenOfficialIssuedDocument(
 	doc: IssuedDocumentSunatSource,
 ): boolean {
-	if (isElectronicBillingDocumentCode(doc.document?.code)) {
-		return Boolean(readSunatOperationId(doc));
-	}
-	return Boolean(resolveIssuedDocumentLocalId(doc));
+	return Boolean(readSunatOperationId(doc));
 }
 
 export function buildPrintInvoiceUrl(

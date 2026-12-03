@@ -50,7 +50,10 @@ export interface PromotionFormData {
     isActive: boolean;
     validFrom: string;
     validTo: string;
-    daysOfWeek: number[];
+    /** 1=Lunes … 7=Domingo, primer día del rango semanal */
+    weekdayFrom: number;
+    /** Último día del rango (inclusive) */
+    weekdayTo: number;
     timeFrom: string;
     timeTo: string;
     discountPercent: string;
@@ -95,16 +98,43 @@ export const DAY_LABELS = [
     { value: 7, label: 'Do' },
 ];
 
-export function parseDaysOfWeek(value?: string | null): number[] {
-    if (!value) return [1, 2, 3, 4, 5, 6, 7];
-    return value
+export function parseWeekdayRange(value?: string | null): {
+    from: number;
+    to: number;
+} {
+    if (!value?.trim()) return { from: 1, to: 7 };
+    const raw = value.trim();
+    if (raw.includes('-') && !raw.includes(',')) {
+        const [a, b] = raw.split('-', 2);
+        const from = parseInt(a.trim(), 10);
+        const to = parseInt(b.trim(), 10);
+        if (
+            !Number.isNaN(from) &&
+            !Number.isNaN(to) &&
+            from >= 1 &&
+            from <= 7 &&
+            to >= 1 &&
+            to <= 7
+        ) {
+            return { from, to };
+        }
+    }
+    const nums = raw
         .split(',')
         .map((d) => parseInt(d.trim(), 10))
         .filter((d) => !Number.isNaN(d) && d >= 1 && d <= 7);
+    if (nums.length > 0) {
+        return { from: Math.min(...nums), to: Math.max(...nums) };
+    }
+    return { from: 1, to: 7 };
 }
 
-export function serializeDaysOfWeek(days: number[]): string {
-    return [...days].sort((a, b) => a - b).join(',');
+/** Guarda en backend como "1-5". Vacío = toda la semana (1-7). */
+export function serializeWeekdayRange(from: number, to: number): string {
+    const f = Math.min(7, Math.max(1, from));
+    const t = Math.min(7, Math.max(1, to));
+    if (f === 1 && t === 7) return '';
+    return `${f}-${t}`;
 }
 
 export function timeToInput(value?: string | null): string {
@@ -122,7 +152,8 @@ export function emptyPromotionForm(
         isActive: true,
         validFrom: new Date().toISOString().slice(0, 10),
         validTo: '',
-        daysOfWeek: [1, 2, 3, 4, 5, 6, 7],
+        weekdayFrom: 1,
+        weekdayTo: 7,
         timeFrom: '',
         timeTo: '',
         discountPercent: '',
@@ -159,7 +190,7 @@ export interface IPromotion {
     // Validity
     validFrom?: string | null;    // "YYYY-MM-DD"
     validTo?: string | null;
-    daysOfWeek?: string | null;   // "1,2,3,4,5"
+    daysOfWeek?: string | null;   // "1-5" rango o legado "1,2,3"
     timeFrom?: string | null;     // "HH:MM:SS"
     timeTo?: string | null;
     // Discount fields

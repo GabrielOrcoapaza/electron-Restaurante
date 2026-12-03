@@ -628,7 +628,7 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
         try {
             let result: { ok: boolean; message?: string };
 
-            if (isElectronicBillingDocumentCode(doc.document.code)) {
+            if (resolvePrintInvoiceId(doc)) {
                 result = await downloadOfficialIssuedDocumentPdf(
                     doc,
                     issuedDocumentPdfFilename(doc),

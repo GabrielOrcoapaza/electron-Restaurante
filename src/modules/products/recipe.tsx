@@ -10,6 +10,14 @@ import {
   PRODUCT_UNIT_MEASURES_TUPLES,
   normalizeProductUnitMeasure,
 } from '../../constants/productUnitMeasures';
+import {
+  QUANTITY_FOUR_DECIMALS,
+  formatQuantityUpToFourDecimals as formatRecipeQuantity,
+  normalizeQuantityDecimalInput,
+  quantityDecimalPlaces,
+  sanitizeFourDecimalQuantityInput,
+  parseQuantityToFourDecimalNumber,
+} from '../../utils/quantityFourDecimals';
 
 interface Recipe {
   id: string;
@@ -35,26 +43,6 @@ interface RecipeModalProps {
   productName: string;
   productType?: string;
   onClose: () => void;
-}
-
-const RECIPE_QUANTITY_MAX_DECIMALS = 4;
-const RECIPE_QUANTITY_STEP = 0.0001;
-
-function recipeQuantityDecimalPlaces(value: string): number {
-  const trimmed = value.trim();
-  const dot = trimmed.indexOf('.');
-  if (dot === -1) return 0;
-  return trimmed.length - dot - 1;
-}
-
-/** Muestra cantidad con hasta 4 decimales, sin ceros finales innecesarios. */
-function formatRecipeQuantity(quantity: number | string): string {
-  const n = typeof quantity === 'number' ? quantity : parseFloat(String(quantity));
-  if (!Number.isFinite(n)) {
-    return String(quantity ?? '');
-  }
-  const fixed = n.toFixed(RECIPE_QUANTITY_MAX_DECIMALS);
-  return fixed.replace(/\.?0+$/, '');
 }
 
 const RecipeModal: React.FC<RecipeModalProps> = ({ productId, productName, productType, onClose }) => {
@@ -131,15 +119,16 @@ const RecipeModal: React.FC<RecipeModalProps> = ({ productId, productName, produ
       return;
     }
 
-    const quantity = parseFloat(formData.quantity);
+    const quantityStr = normalizeQuantityDecimalInput(formData.quantity);
+    const quantity = parseQuantityToFourDecimalNumber(quantityStr);
     if (isNaN(quantity) || quantity <= 0) {
       setMessage({ type: 'error', text: 'La cantidad debe ser un número mayor a 0' });
       return;
     }
-    if (recipeQuantityDecimalPlaces(formData.quantity) > RECIPE_QUANTITY_MAX_DECIMALS) {
+    if (quantityDecimalPlaces(formData.quantity) > QUANTITY_FOUR_DECIMALS) {
       setMessage({
         type: 'error',
-        text: `La cantidad admite hasta ${RECIPE_QUANTITY_MAX_DECIMALS} decimales`,
+        text: `La cantidad admite hasta ${QUANTITY_FOUR_DECIMALS} decimales`,
       });
       return;
     }
@@ -158,7 +147,7 @@ const RecipeModal: React.FC<RecipeModalProps> = ({ productId, productName, produ
       variables: {
         productId,
         ingredientId: formData.ingredientId,
-        quantity: quantity,
+        quantity,
         unitMeasure: normalizeProductUnitMeasure(formData.unitMeasure),
         notes: formData.notes || null,
         userId: user.id,
@@ -310,16 +299,21 @@ const RecipeModal: React.FC<RecipeModalProps> = ({ productId, productName, produ
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="flex flex-col gap-2">
                     <label className="px-1 text-[10px] font-black uppercase tracking-widest text-slate-500 dark:text-slate-400">
-                      Cantidad *
+                      Cantidad * <span className="font-semibold normal-case tracking-normal text-slate-400">(hasta 4 decimales)</span>
                     </label>
                     <input
-                      type="number"
-                      step={RECIPE_QUANTITY_STEP}
-                      min={RECIPE_QUANTITY_STEP}
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
                       value={formData.quantity}
-                      onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          quantity: sanitizeFourDecimalQuantityInput(e.target.value),
+                        })
+                      }
                       required
-                      placeholder="0.0000"
+                      placeholder="Ej: 0.5555"
                       className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-800 outline-none transition-all focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </div>
