@@ -14,7 +14,7 @@ import {
     validatePromotionForm,
 } from './promotionFormHelpers';
 import {
-    serializeWeekdayRange,
+    serializeDaysOfWeek,
     type PromotionFormData,
     type PromotionTypeValue,
 } from '../../types/promotions';
@@ -62,10 +62,7 @@ const CreatePromotion: React.FC<CreatePromotionProps> = ({
                         salePrice,
                         validFrom: formData.validFrom,
                         validTo: formData.validTo || null,
-                        daysOfWeek: serializeWeekdayRange(
-                            formData.weekdayFrom,
-                            formData.weekdayTo,
-                        ),
+                        daysOfWeek: serializeDaysOfWeek(formData),
                         timeFrom: formData.timeFrom || null,
                         timeTo: formData.timeTo || null,
                         priority: formData.priority ? parseInt(formData.priority, 10) : 0,

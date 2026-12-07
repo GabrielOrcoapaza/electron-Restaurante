@@ -77,6 +77,18 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
     }, [initialData]);
 
     const handleWeekdayButton = (day: number) => {
+        if (formData.weekdaysIndividualMode) {
+            const set = new Set(formData.selectedWeekdays);
+            if (set.has(day)) {
+                set.delete(day);
+            } else {
+                set.add(day);
+            }
+            patch({
+                selectedWeekdays: [...set].sort((a, b) => a - b),
+            });
+            return;
+        }
         if (weekdayRangeAnchor === null) {
             patch({ weekdayFrom: day, weekdayTo: day });
             setWeekdayRangeAnchor(day);
@@ -88,10 +100,42 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
         setWeekdayRangeAnchor(null);
     };
 
-    const isWeekdayInRange = (day: number) => {
+    const isWeekdayActive = (day: number) => {
+        if (formData.weekdaysIndividualMode) {
+            return formData.selectedWeekdays.includes(day);
+        }
         const { weekdayFrom: from, weekdayTo: to } = formData;
         if (from <= to) return day >= from && day <= to;
         return day >= from || day <= to;
+    };
+
+    const handleWeekdaysIndividualModeChange = (checked: boolean) => {
+        setWeekdayRangeAnchor(null);
+        if (checked) {
+            const { weekdayFrom, weekdayTo } = formData;
+            const days: number[] = [];
+            if (weekdayFrom <= weekdayTo) {
+                for (let d = weekdayFrom; d <= weekdayTo; d += 1) days.push(d);
+            } else {
+                for (let d = weekdayFrom; d <= 7; d += 1) days.push(d);
+                for (let d = 1; d <= weekdayTo; d += 1) days.push(d);
+            }
+            patch({
+                weekdaysIndividualMode: true,
+                selectedWeekdays: days.length > 0 ? days : [1, 2, 3, 4, 5, 6, 7],
+            });
+        } else {
+            const selected = formData.selectedWeekdays;
+            const from =
+                selected.length > 0 ? Math.min(...selected) : formData.weekdayFrom;
+            const to =
+                selected.length > 0 ? Math.max(...selected) : formData.weekdayTo;
+            patch({
+                weekdaysIndividualMode: false,
+                weekdayFrom: from,
+                weekdayTo: to,
+            });
+        }
     };
 
     useEffect(() => {
@@ -351,15 +395,31 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
             </div>
 
             <div>
-                <span className="mb-2 block text-sm font-medium text-slate-600 dark:text-slate-300">
-                    Días de la semana
-                </span>
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-sm font-medium text-slate-600 dark:text-slate-300">
+                        Días de la semana
+                    </span>
+                    <label className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input
+                            type="checkbox"
+                            checked={formData.weekdaysIndividualMode}
+                            onChange={(e) =>
+                                handleWeekdaysIndividualModeChange(e.target.checked)
+                            }
+                        />
+                        <span className="text-slate-600 dark:text-slate-300">
+                            Por día (días sueltos)
+                        </span>
+                    </label>
+                </div>
                 <p className="mb-2 text-xs text-slate-500 dark:text-slate-400">
-                    Toca el primer día y luego el último del rango (ej. Lu y Vi).
+                    {formData.weekdaysIndividualMode
+                        ? 'Toca cada día para activarlo o desactivarlo (ej. solo Lu, Mié y Vi).'
+                        : 'Toca el primer día y luego el último del rango (ej. Lu y Vi = lun a vie).'}
                 </p>
                 <div className="flex flex-wrap gap-2">
                     {DAY_LABELS.map((day) => {
-                        const active = isWeekdayInRange(day.value);
+                        const active = isWeekdayActive(day.value);
                         return (
                             <button
                                 key={day.value}

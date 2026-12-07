@@ -50,7 +50,11 @@ export interface PromotionFormData {
     isActive: boolean;
     validFrom: string;
     validTo: string;
-    /** 1=Lunes … 7=Domingo, primer día del rango semanal */
+    /** Si true, días sueltos (lista). Si false, rango de lunes a viernes, etc. */
+    weekdaysIndividualMode: boolean;
+    /** Solo en modo individual: días ISO 1–7 seleccionados */
+    selectedWeekdays: number[];
+    /** 1=Lunes … 7=Domingo, primer día del rango semanal (modo rango) */
     weekdayFrom: number;
     /** Último día del rango (inclusive) */
     weekdayTo: number;
@@ -98,6 +102,22 @@ export const DAY_LABELS = [
     { value: 7, label: 'Do' },
 ];
 
+export function parseWeekdayNumbers(value?: string | null): number[] {
+    if (!value?.trim()) return [];
+    return value
+        .split(',')
+        .map((d) => parseInt(d.trim(), 10))
+        .filter((d) => !Number.isNaN(d) && d >= 1 && d <= 7)
+        .sort((a, b) => a - b);
+}
+
+/** Lista explícita con comas (ej. "1,3,5"), no rango con guión. */
+export function isIndividualDaysOfWeek(value?: string | null): boolean {
+    const raw = value?.trim();
+    if (!raw) return false;
+    return raw.includes(',');
+}
+
 export function parseWeekdayRange(value?: string | null): {
     from: number;
     to: number;
@@ -119,14 +139,44 @@ export function parseWeekdayRange(value?: string | null): {
             return { from, to };
         }
     }
-    const nums = raw
-        .split(',')
-        .map((d) => parseInt(d.trim(), 10))
-        .filter((d) => !Number.isNaN(d) && d >= 1 && d <= 7);
+    const nums = parseWeekdayNumbers(raw);
     if (nums.length > 0) {
-        return { from: Math.min(...nums), to: Math.max(...nums) };
+        return { from: nums[0], to: nums[nums.length - 1] };
     }
     return { from: 1, to: 7 };
+}
+
+export function parseDaysOfWeekFormState(value?: string | null): {
+    weekdaysIndividualMode: boolean;
+    selectedWeekdays: number[];
+    weekdayFrom: number;
+    weekdayTo: number;
+} {
+    if (!value?.trim()) {
+        return {
+            weekdaysIndividualMode: false,
+            selectedWeekdays: [1, 2, 3, 4, 5, 6, 7],
+            weekdayFrom: 1,
+            weekdayTo: 7,
+        };
+    }
+    if (isIndividualDaysOfWeek(value)) {
+        const selected = parseWeekdayNumbers(value);
+        return {
+            weekdaysIndividualMode: true,
+            selectedWeekdays:
+                selected.length > 0 ? selected : [1, 2, 3, 4, 5, 6, 7],
+            weekdayFrom: 1,
+            weekdayTo: 7,
+        };
+    }
+    const { from, to } = parseWeekdayRange(value);
+    return {
+        weekdaysIndividualMode: false,
+        selectedWeekdays: [],
+        weekdayFrom: from,
+        weekdayTo: to,
+    };
 }
 
 /** Guarda en backend como "1-5". Vacío = toda la semana (1-7). */
@@ -135,6 +185,28 @@ export function serializeWeekdayRange(from: number, to: number): string {
     const t = Math.min(7, Math.max(1, to));
     if (f === 1 && t === 7) return '';
     return `${f}-${t}`;
+}
+
+/** Guarda días sueltos como "1,3,5". Vacío si están todos los días. */
+export function serializeWeekdayIndividual(days: number[]): string {
+    const unique = [...new Set(days.filter((d) => d >= 1 && d <= 7))].sort(
+        (a, b) => a - b,
+    );
+    if (unique.length === 0 || unique.length === 7) return '';
+    return unique.join(',');
+}
+
+export function serializeDaysOfWeek(form: Pick<
+    PromotionFormData,
+    | 'weekdaysIndividualMode'
+    | 'selectedWeekdays'
+    | 'weekdayFrom'
+    | 'weekdayTo'
+>): string {
+    if (form.weekdaysIndividualMode) {
+        return serializeWeekdayIndividual(form.selectedWeekdays);
+    }
+    return serializeWeekdayRange(form.weekdayFrom, form.weekdayTo);
 }
 
 export function timeToInput(value?: string | null): string {
@@ -152,6 +224,8 @@ export function emptyPromotionForm(
         isActive: true,
         validFrom: new Date().toISOString().slice(0, 10),
         validTo: '',
+        weekdaysIndividualMode: false,
+        selectedWeekdays: [1, 2, 3, 4, 5, 6, 7],
         weekdayFrom: 1,
         weekdayTo: 7,
         timeFrom: '',
@@ -190,7 +264,7 @@ export interface IPromotion {
     // Validity
     validFrom?: string | null;    // "YYYY-MM-DD"
     validTo?: string | null;
-    daysOfWeek?: string | null;   // "1-5" rango o legado "1,2,3"
+    daysOfWeek?: string | null;   // "1-5" rango o "1,3,5" días sueltos
     timeFrom?: string | null;     // "HH:MM:SS"
     timeTo?: string | null;
     // Discount fields

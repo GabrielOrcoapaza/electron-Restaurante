@@ -4,8 +4,8 @@ import type {
     ScopeFormItem,
 } from '../../types/promotions';
 import {
-    parseWeekdayRange,
-    serializeWeekdayRange,
+    parseDaysOfWeekFormState,
+    serializeDaysOfWeek,
     timeToInput,
 } from '../../types/promotions';
 
@@ -92,10 +92,7 @@ export function promotionToFormData(promo: IPromotion & Record<string, any>): Pr
         isActive: promo.isActive ?? true,
         validFrom: promo.validFrom || '',
         validTo: promo.validTo || '',
-        ...(() => {
-            const { from, to } = parseWeekdayRange(promo.daysOfWeek);
-            return { weekdayFrom: from, weekdayTo: to };
-        })(),
+        ...parseDaysOfWeekFormState(promo.daysOfWeek),
         timeFrom: timeToInput(promo.timeFrom),
         timeTo: timeToInput(promo.timeTo),
         discountPercent:
@@ -133,10 +130,7 @@ export function buildPromotionVariables(
         isActive: formData.isActive,
         validFrom: formData.validFrom,
         validTo: formData.validTo || null,
-        daysOfWeek: serializeWeekdayRange(
-            formData.weekdayFrom,
-            formData.weekdayTo,
-        ),
+        daysOfWeek: serializeDaysOfWeek(formData),
         timeFrom: formData.timeFrom || null,
         timeTo: formData.timeTo || null,
         discountPercent: formData.discountPercent
@@ -230,17 +224,26 @@ export function validatePromotionForm(formData: PromotionFormData): string | nul
     if (!formData.name.trim()) return 'El nombre es obligatorio.';
     if (!formData.validFrom) return 'La fecha de inicio es obligatoria.';
 
-    const from = formData.weekdayFrom;
-    const to = formData.weekdayTo;
-    if (
-        !Number.isFinite(from) ||
-        !Number.isFinite(to) ||
-        from < 1 ||
-        from > 7 ||
-        to < 1 ||
-        to > 7
-    ) {
-        return 'Selecciona un rango de días válido.';
+    if (formData.weekdaysIndividualMode) {
+        const days = formData.selectedWeekdays.filter(
+            (d) => d >= 1 && d <= 7,
+        );
+        if (days.length === 0) {
+            return 'Selecciona al menos un día de la semana.';
+        }
+    } else {
+        const from = formData.weekdayFrom;
+        const to = formData.weekdayTo;
+        if (
+            !Number.isFinite(from) ||
+            !Number.isFinite(to) ||
+            from < 1 ||
+            from > 7 ||
+            to < 1 ||
+            to > 7
+        ) {
+            return 'Selecciona un rango de días válido.';
+        }
     }
 
     if (formData.promotionType === 'DISCOUNT_PERCENT') {
