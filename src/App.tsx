@@ -10,6 +10,8 @@ import ProtectedRoute from "./components/ProtectedRoute";
 import LoginCompany from "./home/loginCompany";
 import Login from "./home/login";
 import LoginWeb from "./home/loginWeb";
+import LoginSupport from "./home/loginSupport";
+import SelectSupportBranch from "./home/selectSupportBranch";
 import LandingPage from "./home/landing/LandingPage";
 import FullMenuPage from "./home/landing/FullMenuPage";
 import AppShell from "./components/AppShell";
@@ -32,10 +34,14 @@ const ProtectedKitchenRoute = ({ children }: { children: React.ReactNode }) => {
 
 // Componente interno que necesita acceso al AuthContext
 const AppRoutes = () => {
-    const { companyData } = useAuth();
+    const { companyData, isAuthenticated, user } = useAuth();
 
     // Componente para redirigir según si hay datos de compañía
     const RedirectToLogin = () => {
+        // Cuenta de soporte autenticada pero sin empresa elegida: ir al selector.
+        if (isAuthenticated && user?.isSupport && !companyData) {
+            return <Navigate to="/support-branch" replace />;
+        }
         // Si ya hay datos de compañía guardados, ir directamente al login de empleado
         if (companyData) {
             return <Navigate to="/login-employee" replace />;
@@ -79,6 +85,15 @@ const AppRoutes = () => {
 
                 {/* Ruta del login web (RUC, Usuario, Password) */}
                 <Route path="/login" element={<LoginWeb />} />
+
+                {/* Acceso de soporte técnico (sin login de empresa) */}
+                <Route path="/login-support" element={<LoginSupport />} />
+
+                {/* Selector de empresa/sucursal para cuentas de soporte */}
+                <Route
+                    path="/support-branch"
+                    element={<SelectSupportBranch />}
+                />
 
                 {/* Ruta del login de empleado (segunda pantalla - requiere login de empresa) */}
                 <Route

@@ -55,6 +55,8 @@ import PositionModule from "../modules/configuration/position";
 import Delivery from "../modules/sales/delivery";
 import BranchSettings from "../modules/branch/BranchSettings";
 import CompanyDashboard from "../modules/dashboard/CompanyDashboard";
+import SupportElevationControl from "../modules/support/SupportElevationControl";
+import SupportMfaControl from "../modules/support/SupportMfaControl";
 import { GET_MY_UNREAD_MESSAGES } from "../graphql/queries";
 import {
     MARK_MESSAGE_READ,
@@ -131,7 +133,8 @@ const KitchenIcon = ({ className = "h-6 w-6" }: { className?: string }) => {
 // Componente interno que usa el WebSocket
 const LayoutDashboardContent: React.FC = () => {
     const navigate = useNavigate();
-    const { user, companyData, logout, getMacAddress } = useAuth();
+    const { user, companyData, logout, clearCompanyData, getMacAddress } =
+        useAuth();
     const [macAddress, setMacAddress] = useState<string>("");
     const { disconnect, subscribe } = useWebSocket();
     const { switchToBranch, loading: switchingBranch } = useSwitchBranch();
@@ -194,7 +197,7 @@ const LayoutDashboardContent: React.FC = () => {
               ? "0.8125rem"
               : "0.875rem";
 
-    const { hasPermission } = useUserPermissions();
+    const { hasPermission, isSupportElevated } = useUserPermissions();
     const [currentView, setCurrentView] = useState<
         | "floors"
         | "cash"
@@ -638,6 +641,13 @@ const LayoutDashboardContent: React.FC = () => {
         disconnect();
         logout();
 
+        // Soporte vuelve a su propio login y no conserva la empresa elegida.
+        if (user?.isSupport) {
+            clearCompanyData();
+            navigate("/login-support");
+            return;
+        }
+
         // Verificar si es entorno Electron
         const isElectron = navigator.userAgent
             .toLowerCase()
@@ -878,7 +888,10 @@ const LayoutDashboardContent: React.FC = () => {
                                       : "Selecciona una mesa para revisar su orden.";
 
     const isFloorsSection = currentView === "floors" || currentView === "cash";
-    const isAdmin = user?.role?.toUpperCase() === "ADMIN";
+    // Soporte con escritura habilitada opera como administrador en la UI.
+    const isAdmin =
+        user?.role?.toUpperCase() === "ADMIN" ||
+        (!!user?.isSupport && isSupportElevated);
 
     // Permisos para visibilidad del menú (ADMIN ve todo)
     const canSeeProducts = isAdmin || hasPermission("products.view");
@@ -1333,6 +1346,22 @@ const LayoutDashboardContent: React.FC = () => {
                             )}
                         </div>
                     )}
+
+                    {/* Soporte: cambiar de empresa/sucursal en cualquier momento */}
+                    {!isMobile && user?.isSupport && (
+                        <button
+                            type="button"
+                            onClick={() => navigate("/support-branch")}
+                            className="hidden md:flex items-center gap-2 rounded-xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-700 transition hover:bg-amber-100 dark:bg-amber-900/30 dark:text-amber-200 dark:hover:bg-amber-900/50"
+                            title="Cambiar empresa/sucursal (soporte)"
+                        >
+                            🛠️ Cambiar empresa/sucursal
+                        </button>
+                    )}
+
+                    {/* Soporte: MFA y escritura temporal con motivo y ticket */}
+                    <SupportMfaControl />
+                    <SupportElevationControl />
 
                     {/* Sección Derecha: Internet Status, Dark Mode, Usuario + Notificaciones */}
                     <div className="flex shrink-0 items-center gap-3">

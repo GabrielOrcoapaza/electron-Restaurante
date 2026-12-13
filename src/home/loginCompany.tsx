@@ -571,6 +571,16 @@ const LoginCompany: React.FC = () => {
                             </button>
                         </form>
 
+                        <button
+                            type="button"
+                            onClick={() => navigate("/login-support")}
+                            title="Acceso de soporte técnico"
+                            aria-label="Acceso de soporte técnico"
+                            className="mt-4 self-center rounded-full p-2 text-base text-slate-300 opacity-60 transition hover:bg-slate-100 hover:text-slate-500 hover:opacity-100 dark:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+                        >
+                            🛠️
+                        </button>
+
                         {/* Teclado animado en base al focus */}
                         <div
                             ref={keyboardRef}

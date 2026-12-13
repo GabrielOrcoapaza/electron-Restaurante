@@ -134,6 +134,8 @@ export interface UserData {
     lastName: string;
     fullName: string;
     role: string;
+    /** Cuenta de soporte: puede cambiar de empresa/sucursal. */
+    isSupport?: boolean;
     /** Sucursal asignada al usuario en backend (multisucursal). */
     branchId?: string;
     branchName?: string;

@@ -132,14 +132,16 @@ export const USER_LOGIN = gql`
     mutation UserLogin(
         $dni: String!
         $password: String!
-        $branchId: ID!
+        $branchId: ID
         $deviceId: String!
+        $totpCode: String
     ) {
         userLogin(
             dni: $dni
             password: $password
             branchId: $branchId
             deviceId: $deviceId
+            totpCode: $totpCode
         ) {
             success
             message
@@ -152,6 +154,7 @@ export const USER_LOGIN = gql`
                 lastName
                 fullName
                 role
+                isSupport
             }
             userPhotoBase64
             branch {
@@ -1046,6 +1049,68 @@ export const SWITCH_ACTIVE_BRANCH = gql`
                     name
                 }
             }
+        }
+    }
+`;
+
+/** Soporte: habilita escritura temporal con motivo y ticket. */
+export const ELEVATE_SUPPORT_PERMISSIONS = gql`
+    mutation ElevateSupportPermissions(
+        $reason: String!
+        $ticket: String
+        $minutes: Int
+    ) {
+        elevateSupportPermissions(
+            reason: $reason
+            ticket: $ticket
+            minutes: $minutes
+        ) {
+            success
+            message
+            expiresAt
+            ticket
+        }
+    }
+`;
+
+/** Soporte: finaliza la escritura temporal. */
+export const END_SUPPORT_ELEVATION = gql`
+    mutation EndSupportElevation {
+        endSupportElevation {
+            success
+            message
+        }
+    }
+`;
+
+/** Soporte: genera el secreto TOTP para enrolar MFA. */
+export const START_SUPPORT_TOTP_SETUP = gql`
+    mutation StartSupportTotpSetup {
+        startSupportTotpSetup {
+            success
+            message
+            secret
+            provisioningUri
+        }
+    }
+`;
+
+/** Soporte: activa MFA con un código válido. */
+export const CONFIRM_SUPPORT_TOTP = gql`
+    mutation ConfirmSupportTotp($code: String!) {
+        confirmSupportTotp(code: $code) {
+            success
+            message
+        }
+    }
+`;
+
+/** Soporte: desactiva MFA con un código válido. */
+export const DISABLE_SUPPORT_TOTP = gql`
+    mutation DisableSupportTotp($code: String!) {
+        disableSupportTotp(code: $code) {
+            success
+            message
         }
     }
 `;

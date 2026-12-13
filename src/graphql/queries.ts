@@ -866,6 +866,72 @@ export const GET_BRANCH_BY_ID = gql`
     }
 `;
 
+// Soporte: permisos efectivos y elevación vigente de la cuenta actual.
+export const GET_SUPPORT_PERMISSIONS = gql`
+    query GetSupportPermissions {
+        currentUser {
+            id
+            role
+            effectivePermissions
+            supportElevationExpiresAt
+            supportElevationTicket
+            supportTotpEnabled
+        }
+    }
+`;
+
+// Soporte: todas las sucursales activas (con su empresa) para el selector de contexto.
+export const SUPPORT_BRANCHES = gql`
+    query SupportBranches($search: String, $companyId: ID) {
+        supportBranches(search: $search, companyId: $companyId) {
+            id
+            serial
+            name
+            address
+            phone
+            logo
+            latitude
+            longitude
+            igvPercentage
+            taxAffectationType
+            pdfSize
+            pdfColor
+            isActive
+            isPayment
+            isBilling
+            isDelivery
+            isMultiWaiterEnabled
+            isCommandItemMode
+            separateRepeatedItems
+            allowCloseWithOccupiedTables
+            allowCashOpenings
+            allowCashClosureSheet
+            tipsEnabled
+            suggestedTipPercent
+            tipAllowSplit
+            tipDefaultRecipientMode
+            isKitchenPrint
+            isKitchenDisplay
+            requireWaiterPassword
+            printCancellations
+            company {
+                id
+                ruc
+                denomination
+                commercialName
+                address
+                phone
+                email
+                logo
+                isActive
+                usesWarehouses
+                usesMasterIngredients
+                usesConglomerateTransfers
+            }
+        }
+    }
+`;
+
 export const GET_WAITER_TIPS_SUMMARY = gql`
     query GetWaiterTipsSummary(
         $branchId: ID!
