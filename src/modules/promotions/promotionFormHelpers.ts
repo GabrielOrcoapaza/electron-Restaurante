@@ -112,9 +112,11 @@ export function promotionToFormData(promo: IPromotion & Record<string, any>): Pr
         appliesTo: promo.appliesTo || 'ALL',
         priority: promo.priority != null ? String(promo.priority) : '0',
         scopes,
-        // Edición: el precio del producto-combo se sigue manejando desde el módulo
-        // Productos (esta fusión solo aplica al crear). No se precarga aquí.
-        salePrice: '',
+        comboProductId: promo.comboProduct?.id || '',
+        salePrice:
+            promo.comboProduct?.salePrice != null
+                ? String(promo.comboProduct.salePrice)
+                : '',
         existingPhoto: promo.photoUrl || null,
     };
 }
@@ -268,8 +270,14 @@ export function validatePromotionForm(formData: PromotionFormData): string | nul
         return 'Selecciona el producto de regalo.';
     }
 
-    if (formData.promotionType === 'COMBO' && formData.scopes.length === 0) {
-        return 'Agrega al menos un scope para el combo.';
+    if (formData.promotionType === 'COMBO') {
+        const price = parseFloat(formData.salePrice);
+        if (!price || price <= 0) {
+            return 'Ingresa el precio de venta del combo.';
+        }
+        if (formData.scopes.length === 0) {
+            return 'Agrega al menos un scope para el combo.';
+        }
     }
 
     if (formData.promotionType === 'DISCOUNT_PER_PRODUCT') {

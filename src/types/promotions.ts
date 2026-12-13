@@ -75,6 +75,8 @@ export interface PromotionFormData {
      * crea junto con la promoción (fusiona los dos pasos que antes requerían ir al
      * módulo Productos por separado). */
     salePrice: string;
+    /** Id del producto PROMOTION vinculado (solo edición de combo). */
+    comboProductId?: string;
     /** Base64 de foto nueva a subir (sin prefijo data:). */
     photoBase64?: string | null;
     /** URL de foto existente del servidor (solo edición / vista previa). */
@@ -281,6 +283,7 @@ export interface IPromotion {
     appliesTo: 'ALL' | 'CATEGORY' | 'SUBCATEGORY' | 'PRODUCT';
     priority: number;
     photoUrl?: string | null;
+    comboProduct?: { id: string; salePrice: number } | null;
 }
 
 // ─── Combos (producto PROMOTION con scopes de elección) ───────────────────────

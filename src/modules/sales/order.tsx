@@ -44,6 +44,7 @@ import {
     SEARCH_PRODUCTS,
     GET_MODIFIERS_BY_SUBCATEGORY,
     GET_ACTIVE_PROMOTIONS,
+    GET_ACTIVE_COMBOS,
 } from "../../graphql/queries";
 import ModalObservation from "./modalObservation";
 import CategoryIcon from "../../components/CategoryIcon";
@@ -64,7 +65,12 @@ import {
     promotionBadgeLabel,
     type CartLine,
 } from "../../utils/promotionUtils";
-import type { IPromotion } from "../../types/promotions";
+import type { ComboProduct, IPromotion } from "../../types/promotions";
+import {
+    buildQuickAddComponents,
+    canQuickAddCombo,
+    isQuickAddCombo,
+} from "../../utils/comboQuickAdd";
 import { productStockLabel } from "../../utils/productStockDisplay";
 import {
     buildCartStockUsage,
@@ -422,7 +428,7 @@ const Order: React.FC<OrderProps> = ({
     >(null);
     const [searchTerm, setSearchTerm] = useState<string>("");
     /** Ver todos los productos de la sucursal (botón Todo) sin navegar categorías. */
-    const [catalogShowAll, setCatalogShowAll] = useState(true);
+    const [catalogShowAll, setCatalogShowAll] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
     const [orderItems, setOrderItems] = useState<OrderItem[]>([]);
     // Observación general de la orden (opcional) — ej. nombre del cliente en la mesa.
@@ -459,9 +465,20 @@ const Order: React.FC<OrderProps> = ({
     const [activePromotions, setActivePromotions] = useState<IPromotion[]>([]);
     const [giftMessage, setGiftMessage] = useState<string | null>(null);
     const [showComboModal, setShowComboModal] = useState(false);
+    const [showCombosPanel, setShowCombosPanel] = useState(false);
     const [showSendWithoutPrintConfirm, setShowSendWithoutPrintConfirm] =
         useState(false);
     const [pendingComboProduct, setPendingComboProduct] = useState<any>(null);
+
+    const { data: combosData, loading: combosLoading } = useQuery(
+        GET_ACTIVE_COMBOS,
+        {
+            variables: { branchId: companyData?.branch?.id },
+            skip: !companyData?.branch?.id,
+            fetchPolicy: "network-only",
+        },
+    );
+    const activeCombos: ComboProduct[] = combosData?.activeCombos ?? [];
 
     const handleVirtualKeyPress = (key: string) => {
         setSearchTerm((prev) => prev + key);
@@ -716,11 +733,21 @@ const Order: React.FC<OrderProps> = ({
         );
     }
 
+    if (!showCombosPanel) {
+        productsList = productsList.filter(
+            (p: any) => p.productType !== "PROMOTION",
+        );
+    }
+
     // Subcategorías ya vienen de GET_SUBCATEGORIES_BY_CATEGORY (subcategoriesOfCategory arriba)
 
     const showCategoriesInGrid =
-        !isSearching && !catalogShowAll && !selectedCategory;
+        !showCombosPanel &&
+        !isSearching &&
+        !catalogShowAll &&
+        !selectedCategory;
     const showSubcategoriesInGrid =
+        !showCombosPanel &&
         !isSearching &&
         !catalogShowAll &&
         Boolean(selectedCategory) &&
@@ -728,12 +755,14 @@ const Order: React.FC<OrderProps> = ({
         subcategoriesOfCategory.length > 0 &&
         !subcategoriesLoading;
     const showProductsInGrid =
-        isSearching ||
-        catalogShowAll ||
-        (Boolean(selectedCategory) &&
-            !subcategoriesLoading &&
-            !awaitingSubcategoryPick &&
-            (selectedSubcategory || subcategoriesOfCategory.length === 0));
+        !showCombosPanel &&
+        (isSearching ||
+            catalogShowAll ||
+            (Boolean(selectedCategory) &&
+                !subcategoriesLoading &&
+                !awaitingSubcategoryPick &&
+                (selectedSubcategory ||
+                    subcategoriesOfCategory.length === 0)));
 
     const selectedCategoryData = useMemo(
         () =>
@@ -751,6 +780,10 @@ const Order: React.FC<OrderProps> = ({
     );
 
     const handleCatalogBack = useCallback(() => {
+        if (showCombosPanel) {
+            setShowCombosPanel(false);
+            return;
+        }
         if (isSearching) {
             setSearchTerm("");
             return;
@@ -771,22 +804,41 @@ const Order: React.FC<OrderProps> = ({
         isSearching,
         selectedCategory,
         selectedSubcategory,
+        showCombosPanel,
     ]);
 
     const handleCatalogTodo = useCallback(() => {
+        setShowCombosPanel(false);
         setCatalogShowAll(true);
         setSelectedCategory(null);
         setSelectedSubcategory(null);
     }, []);
 
     const handleSelectCategory = useCallback((categoryId: string) => {
+        setShowCombosPanel(false);
         setCatalogShowAll(false);
         setSelectedCategory(categoryId);
         setSelectedSubcategory(null);
     }, []);
 
     const showCatalogBack =
-        isSearching || catalogShowAll || Boolean(selectedCategory);
+        showCombosPanel ||
+        isSearching ||
+        catalogShowAll ||
+        Boolean(selectedCategory);
+
+    const toggleCombosPanel = useCallback(() => {
+        setShowCombosPanel((active) => {
+            const next = !active;
+            if (next) {
+                setSearchTerm("");
+                setCatalogShowAll(false);
+                setSelectedCategory(null);
+                setSelectedSubcategory(null);
+            }
+            return next;
+        });
+    }, []);
     // Función para parsear promoInfo y extraer discount y promotionName
     const parsePromoInfo = (
         promoInfo: string | null | undefined,
@@ -824,7 +876,8 @@ const Order: React.FC<OrderProps> = ({
                     : "";
             setOrderObservation(initialNotes);
             savedOrderObservationRef.current = initialNotes;
-            setCatalogShowAll(true);
+            setCatalogShowAll(false);
+            setShowCombosPanel(false);
             setSelectedCategory(null);
             setSelectedSubcategory(null);
             setSearchTerm("");
@@ -1249,10 +1302,14 @@ const Order: React.FC<OrderProps> = ({
         const product = productsList.find((p: any) => p.id === productId);
         if (!product) return;
 
-        // NUEVO: Si es un combo (PROMOTION), abrir modal para seleccionar componentes
+        // Combo: productos fijos → agregar directo; menú → modal de elección
         if (product.productType === "PROMOTION" && product.asPromotion) {
-            setPendingComboProduct(product);
-            setShowComboModal(true);
+            if (isQuickAddCombo(product)) {
+                handleAddCombo(product, buildQuickAddComponents(product));
+            } else {
+                setPendingComboProduct(product);
+                setShowComboModal(true);
+            }
             return;
         }
 
@@ -1458,6 +1515,19 @@ const Order: React.FC<OrderProps> = ({
         commitOrderItems([...orderItems, newItem]);
         setShowComboModal(false);
         setPendingComboProduct(null);
+    };
+
+    const handleComboGridClick = (combo: ComboProduct) => {
+        if (isCashOpeningBlocked && !isExistingOrder) {
+            showToast(cashOpeningBlockedMessage, "warning");
+            return;
+        }
+        if (isQuickAddCombo(combo)) {
+            handleAddCombo(combo, buildQuickAddComponents(combo));
+            return;
+        }
+        setPendingComboProduct(combo);
+        setShowComboModal(true);
     };
 
     // Función para abrir el modal de observaciones (carga las observaciones si es necesario)
@@ -2423,14 +2493,14 @@ const Order: React.FC<OrderProps> = ({
                         <div
                             className={`flex items-center gap-3 ${isXs ? "w-full justify-between" : ""}`}
                         >
-                            {/* NUEVO: Botón de combos */}
                             <button
                                 type="button"
-                                onClick={() => {
-                                    setPendingComboProduct(null);
-                                    setShowComboModal(true);
-                                }}
-                                className="flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-orange-600"
+                                onClick={toggleCombosPanel}
+                                className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-bold transition-all ${
+                                    showCombosPanel
+                                        ? "border-orange-500 bg-orange-500 text-white hover:bg-orange-600"
+                                        : "border-orange-500 bg-white text-orange-600 hover:bg-orange-50 dark:bg-slate-900 dark:text-orange-400 dark:hover:bg-orange-950/40"
+                                }`}
                             >
                                 ⭐ Combos
                             </button>
@@ -2542,6 +2612,17 @@ const Order: React.FC<OrderProps> = ({
                                         </span>
                                         Todo
                                     </button>
+                                    <button
+                                        type="button"
+                                        onClick={toggleCombosPanel}
+                                        className={`flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2.5 text-sm font-bold transition-colors ${
+                                            showCombosPanel && !isSearching
+                                                ? "border-orange-500 bg-orange-500 text-white dark:border-orange-400 dark:bg-orange-500"
+                                                : "border-orange-500 bg-white text-orange-600 hover:bg-orange-50 dark:border-orange-600 dark:bg-slate-900 dark:text-orange-400 dark:hover:bg-slate-800"
+                                        }`}
+                                    >
+                                        Combos
+                                    </button>
                                     <div className="relative min-w-[12rem] flex-1">
                                         <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg opacity-60">
                                             🔎
@@ -2573,7 +2654,11 @@ const Order: React.FC<OrderProps> = ({
 
                                 <div className="flex shrink-0 items-center justify-between gap-2 border-b border-slate-100 px-3 py-2.5 dark:border-slate-800">
                                     <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                                        {isSearching ? (
+                                        {showCombosPanel && !isSearching ? (
+                                            <h3 className="m-0 text-sm font-semibold text-orange-600 dark:text-orange-400">
+                                                Combos y menús
+                                            </h3>
+                                        ) : isSearching ? (
                                             <h3 className="m-0 text-sm font-semibold text-slate-700 dark:text-slate-200">
                                                 Resultados de búsqueda
                                             </h3>
@@ -2582,6 +2667,7 @@ const Order: React.FC<OrderProps> = ({
                                                 <button
                                                     type="button"
                                                     onClick={() => {
+                                                        setShowCombosPanel(false);
                                                         setCatalogShowAll(false);
                                                         setSelectedCategory(null);
                                                         setSelectedSubcategory(
@@ -2681,11 +2767,76 @@ const Order: React.FC<OrderProps> = ({
                                         overflowX: "hidden",
                                     }}
                                 >
-                                    {(categoriesLoading &&
-                                        showCategoriesInGrid) ||
-                                    (productsLoading && showProductsInGrid) ||
-                                    (subcategoriesLoading &&
-                                        showSubcategoriesInGrid) ? (
+                                    {showCombosPanel ? (
+                                        combosLoading ? (
+                                            <div className="flex h-full min-h-[8rem] items-center justify-center px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                                                Cargando combos...
+                                            </div>
+                                        ) : activeCombos.length === 0 ? (
+                                            <div className="flex h-full min-h-[8rem] items-center justify-center px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                                                No hay combos disponibles en
+                                                este momento
+                                            </div>
+                                        ) : (
+                                            <div
+                                                style={{
+                                                    display: "grid",
+                                                    gridTemplateColumns: `repeat(auto-fill, minmax(${gridMinCol}, 1fr))`,
+                                                    gap: gridGap,
+                                                }}
+                                            >
+                                                {activeCombos.map((combo) => {
+                                                    const quickAddBlocked =
+                                                        isQuickAddCombo(combo) &&
+                                                        !canQuickAddCombo(combo);
+                                                    return (
+                                                        <button
+                                                            key={combo.id}
+                                                            type="button"
+                                                            disabled={
+                                                                quickAddBlocked
+                                                            }
+                                                            onClick={() => {
+                                                                if (
+                                                                    quickAddBlocked
+                                                                ) {
+                                                                    showToast(
+                                                                        `Sin stock: ${combo.name}`,
+                                                                        "error",
+                                                                    );
+                                                                    return;
+                                                                }
+                                                                handleComboGridClick(
+                                                                    combo,
+                                                                );
+                                                            }}
+                                                            className="flex flex-col overflow-hidden rounded-2xl border border-orange-200 bg-white text-left transition-all hover:-translate-y-0.5 hover:border-orange-400 hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-50 dark:border-orange-800 dark:bg-slate-900 dark:hover:border-orange-500"
+                                                        >
+                                                            <div className="flex aspect-[4/3] items-center justify-center bg-orange-50 text-3xl dark:bg-orange-950/40">
+                                                                ⭐
+                                                            </div>
+                                                            <div className="p-3">
+                                                                <p className="line-clamp-2 text-xs font-semibold uppercase text-slate-800 dark:text-slate-100">
+                                                                    {combo.name}
+                                                                </p>
+                                                                <p className="mt-1 text-sm font-bold text-orange-600 dark:text-orange-400">
+                                                                    S/{" "}
+                                                                    {Number(
+                                                                        combo.salePrice,
+                                                                    ).toFixed(2)}
+                                                                </p>
+                                                            </div>
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        )
+                                    ) : (categoriesLoading &&
+                                          showCategoriesInGrid) ||
+                                      (productsLoading &&
+                                          showProductsInGrid) ||
+                                      (subcategoriesLoading &&
+                                          showSubcategoriesInGrid) ? (
                                         <div className="flex h-full min-h-[8rem] items-center justify-center px-4 py-8 text-center text-sm text-slate-500 dark:text-slate-400">
                                             Cargando...
                                         </div>

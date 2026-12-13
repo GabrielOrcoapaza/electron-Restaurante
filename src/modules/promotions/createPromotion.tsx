@@ -50,9 +50,6 @@ const CreatePromotion: React.FC<CreatePromotionProps> = ({
             // los scopes, ya vinculados. Evita el viaje aparte al módulo Productos.
             if (formData.promotionType === 'COMBO') {
                 const salePrice = parseFloat(formData.salePrice);
-                if (!salePrice || salePrice <= 0) {
-                    throw new Error('Ingresa el precio de venta del combo.');
-                }
 
                 const { data } = await createCombo({
                     variables: {

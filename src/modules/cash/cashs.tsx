@@ -554,7 +554,8 @@ const Cashs: React.FC = () => {
         const registerId = String(selectedRegister.id);
         return raw
             .filter(
-                (closure) =>
+                (closure): closure is CashClosure =>
+                    Boolean(closure) &&
                     String(closure.cashRegister?.id ?? "") === registerId,
             )
             .sort(
@@ -2750,43 +2751,45 @@ const Cashs: React.FC = () => {
                                                                     </svg>
                                                                 )}
                                                             </button>
-                                                            <button
-                                                                onClick={() => {
-                                                                    setSelectedClosureDetail(
-                                                                        closure,
-                                                                    );
-                                                                    setIsDetailModalOpen(
-                                                                        true,
-                                                                    );
-                                                                }}
-                                                                className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition-all hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:hover:bg-slate-700"
-                                                                title="Ver Detalle"
-                                                            >
-                                                                <svg
-                                                                    xmlns="http://www.w3.org/2000/svg"
-                                                                    className="h-4 w-4"
-                                                                    fill="none"
-                                                                    viewBox="0 0 24 24"
-                                                                    stroke="currentColor"
+                                                            {canViewCashSummary && (
+                                                                <button
+                                                                    onClick={() => {
+                                                                        setSelectedClosureDetail(
+                                                                            closure,
+                                                                        );
+                                                                        setIsDetailModalOpen(
+                                                                            true,
+                                                                        );
+                                                                    }}
+                                                                    className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-400 transition-all hover:bg-indigo-50 hover:text-indigo-600 dark:bg-slate-800 dark:hover:bg-slate-700"
+                                                                    title="Ver Detalle"
                                                                 >
-                                                                    <path
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                        strokeWidth={
-                                                                            2.5
-                                                                        }
-                                                                        d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
-                                                                    />
-                                                                    <path
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                        strokeWidth={
-                                                                            2
-                                                                        }
-                                                                        d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
-                                                                    />
-                                                                </svg>
-                                                            </button>
+                                                                    <svg
+                                                                        xmlns="http://www.w3.org/2000/svg"
+                                                                        className="h-4 w-4"
+                                                                        fill="none"
+                                                                        viewBox="0 0 24 24"
+                                                                        stroke="currentColor"
+                                                                    >
+                                                                        <path
+                                                                            strokeLinecap="round"
+                                                                            strokeLinejoin="round"
+                                                                            strokeWidth={
+                                                                                2.5
+                                                                            }
+                                                                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                                                                        />
+                                                                        <path
+                                                                            strokeLinecap="round"
+                                                                            strokeLinejoin="round"
+                                                                            strokeWidth={
+                                                                                2
+                                                                            }
+                                                                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                                                                        />
+                                                                    </svg>
+                                                                </button>
+                                                            )}
                                                         </div>
                                                     </div>
                                                 </div>

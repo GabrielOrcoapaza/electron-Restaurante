@@ -4,6 +4,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { GET_PROMOTION_BY_ID, GET_PROMOTIONS_BY_BRANCH } from '../../graphql/queries';
 import {
     SET_PROMOTION_SCOPES,
+    UPDATE_PRODUCT,
     UPDATE_PROMOTION,
 } from '../../graphql/mutations';
 import PromotionForm from './PromotionForm';
@@ -36,6 +37,7 @@ const EditPromotion: React.FC<EditPromotionProps> = ({
     });
 
     const [updatePromotion] = useMutation(UPDATE_PROMOTION);
+    const [updateProduct] = useMutation(UPDATE_PRODUCT);
     const [setPromotionScopes] = useMutation(SET_PROMOTION_SCOPES);
 
     const initialData = useMemo<PromotionFormData | undefined>(() => {
@@ -62,6 +64,25 @@ const EditPromotion: React.FC<EditPromotionProps> = ({
             const result = updateData?.updatePromotion;
             if (!result?.success) {
                 throw new Error(result?.message || 'No se pudo actualizar la promoción.');
+            }
+
+            if (
+                formData.promotionType === 'COMBO' &&
+                formData.comboProductId
+            ) {
+                const salePrice = parseFloat(formData.salePrice);
+                const productResult = await updateProduct({
+                    variables: {
+                        productId: formData.comboProductId,
+                        salePrice,
+                    },
+                });
+                if (!productResult.data?.updateProduct?.success) {
+                    throw new Error(
+                        productResult.data?.updateProduct?.message ||
+                            'Promoción actualizada, pero no se pudo actualizar el precio de venta.',
+                    );
+                }
             }
 
             const scopes = buildScopeInputs(formData);

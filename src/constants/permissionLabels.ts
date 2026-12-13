@@ -37,7 +37,8 @@ export const ALL_PERMISSION_CODES: string[] = [
   'warehouses.manage',
   'master_ingredients.manage',
   'conglomerate_transfers.manage',
-  'cash.view_summary'
+  'cash.view_summary',
+  'reports.company_dashboard',
 ];
 
 const LABELS_ES: Record<string, string> = {
@@ -69,7 +70,8 @@ const LABELS_ES: Record<string, string> = {
   'warehouses.manage': 'Gestionar almacenes',
   'master_ingredients.manage': 'Gestionar ingredientes maestros',
   'conglomerate_transfers.manage': 'Transferencias entre empresas (conglomerado)',
-  'cash.view_summary': 'Ver resúmenes de caja (ingresos, egresos, saldo)'
+  'cash.view_summary': 'Ver resúmenes de caja (ingresos, egresos, saldo)',
+  'reports.company_dashboard': 'Dashboard empresa (todas las sedes)',
 };
 
 const DESCRIPTIONS_ES: Record<string, string> = {
@@ -102,7 +104,9 @@ const DESCRIPTIONS_ES: Record<string, string> = {
   'warehouses.manage': 'Crear almacenes, transferir stock entre ellos y entre sucursales',
   'master_ingredients.manage': 'Crear/vincular ingredientes maestros y transferirlos entre sucursales',
   'conglomerate_transfers.manage': 'Enviar y recibir transferencias de productos con otras empresas del conglomerado',
-  'cash.view_summary': 'Ver los montos de Ingresos por ventas, Ingresos por movimientos, Egresos y Saldo neto en Gestión de Cajas'
+  'cash.view_summary': 'Ver los montos de Ingresos por ventas, Ingresos por movimientos, Egresos y Saldo neto en Gestión de Cajas',
+  'reports.company_dashboard':
+    'Ver ventas, plato más vendido, egresos y métodos de pago por sede y totales de la empresa',
 };
 
 /**

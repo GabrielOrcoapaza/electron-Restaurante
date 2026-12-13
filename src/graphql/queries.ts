@@ -2338,6 +2338,10 @@ export const GET_PROMOTION_BY_ID = gql`
             priority
             isValidNow
             daysDisplay
+            comboProduct {
+                id
+                salePrice
+            }
             scopes {
                 id
                 label
@@ -3329,6 +3333,79 @@ export const GET_CONGLOMERATE_CATALOG = gql`
             }
             unlinkedMasters {
                 ${CONGLOMERATE_CATALOG_MASTER_FIELDS}
+            }
+        }
+    }
+`;
+
+export const GET_COMPANY_DASHBOARD = gql`
+    query GetCompanyDashboard(
+        $companyId: ID!
+        $startDate: Date!
+        $endDate: Date!
+    ) {
+        companyDashboard(
+            companyId: $companyId
+            startDate: $startDate
+            endDate: $endDate
+        ) {
+            companyId
+            startDate
+            endDate
+            totalExpenses
+            salesByDay {
+                date
+                amount
+            }
+            topProducts {
+                productId
+                code
+                name
+                quantity
+            }
+            summary {
+                totalDocuments
+                totalAmount
+                totalCash
+                totalYape
+                totalPlin
+                totalCard
+                totalTransfer
+                totalRappi
+                totalPedidoYa
+                totalLlamaFood
+                totalCredito
+                totalOthers
+            }
+            branches {
+                branchId
+                branchName
+                expensesTotal
+                productsSoldQuantity
+                salesByDay {
+                    date
+                    amount
+                }
+                topProduct {
+                    productId
+                    code
+                    name
+                    quantity
+                }
+                paymentSummary {
+                    totalDocuments
+                    totalAmount
+                    totalCash
+                    totalYape
+                    totalPlin
+                    totalCard
+                    totalTransfer
+                    totalRappi
+                    totalPedidoYa
+                    totalLlamaFood
+                    totalCredito
+                    totalOthers
+                }
             }
         }
     }

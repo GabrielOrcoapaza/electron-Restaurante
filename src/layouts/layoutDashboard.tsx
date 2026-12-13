@@ -54,6 +54,7 @@ import TableModule from "../modules/configuration/table";
 import PositionModule from "../modules/configuration/position";
 import Delivery from "../modules/sales/delivery";
 import BranchSettings from "../modules/branch/BranchSettings";
+import CompanyDashboard from "../modules/dashboard/CompanyDashboard";
 import { GET_MY_UNREAD_MESSAGES } from "../graphql/queries";
 import {
     MARK_MESSAGE_READ,
@@ -211,6 +212,7 @@ const LayoutDashboardContent: React.FC = () => {
         | "configuration"
         | "delivery"
         | "branch"
+        | "companyDashboard"
     >(() => {
         const savedView = localStorage.getItem("currentDashboardView");
         const validViews = [
@@ -230,6 +232,7 @@ const LayoutDashboardContent: React.FC = () => {
             "configuration",
             "delivery",
             "branch",
+            "companyDashboard",
         ];
         return savedView && validViews.includes(savedView)
             ? (savedView as any)
@@ -669,7 +672,8 @@ const LayoutDashboardContent: React.FC = () => {
             | "reports"
             | "configuration"
             | "delivery"
-            | "branch",
+            | "branch"
+            | "companyDashboard",
     ) => {
         const leavingCash = currentView === "cash";
         if (leavingCash) {
@@ -812,7 +816,9 @@ const LayoutDashboardContent: React.FC = () => {
                               ? "Compras"
                               : currentView === "reports"
                                 ? "Reportes"
-                                : currentView === "configuration"
+                                : currentView === "companyDashboard"
+                                  ? "Dashboard empresa"
+                                  : currentView === "configuration"
                                   ? "Configuración"
                                   : currentView === "delivery"
                                     ? "Delivery"
@@ -859,6 +865,8 @@ const LayoutDashboardContent: React.FC = () => {
                                           : reportType === "clients"
                                             ? "Visualiza las ventas con cliente identificado, agrupadas por método de pago."
                                           : "Visualiza ventas por empleado en el periodo."
+                                : currentView === "companyDashboard"
+                                  ? "Comparativa de ventas, platos, egresos y cobros por sede (toda la empresa)."
                                 : currentView === "configuration"
                                   ? "Configura observaciones y subcategorías de tus productos."
                                   : currentView === "delivery"
@@ -900,6 +908,8 @@ const LayoutDashboardContent: React.FC = () => {
             companyData?.company?.usesWarehouses ||
                 companyData?.company?.usesMasterIngredients,
         );
+    const canSeeCompanyDashboard =
+        isAdmin || hasPermission("reports.company_dashboard");
     const canSeeReports =
         isAdmin ||
         hasPermission("reports.sales") ||
@@ -950,7 +960,8 @@ const LayoutDashboardContent: React.FC = () => {
             (v === "inventory" && canSeeInventory) ||
             (v === "kardex" && canSeeKardex) ||
             (v === "warehouses" && canSeeWarehouses) ||
-            (v === "reports" && canSeeReports);
+            (v === "reports" && canSeeReports) ||
+            (v === "companyDashboard" && canSeeCompanyDashboard);
         if (!allowed(currentView)) {
             if (canSeeFloors) setCurrentView("floors");
             else if (canSeeDelivery) setCurrentView("delivery");
@@ -965,6 +976,8 @@ const LayoutDashboardContent: React.FC = () => {
             else if (canSeeKardex) setCurrentView("kardex");
             else if (canSeeWarehouses) setCurrentView("warehouses");
             else if (canSeeReports) setCurrentView("reports");
+            else if (canSeeCompanyDashboard)
+                setCurrentView("companyDashboard");
             else if (canSeeConfiguration) setCurrentView("configuration");
             else if (canSeeBranch) setCurrentView("branch");
         }
@@ -985,6 +998,7 @@ const LayoutDashboardContent: React.FC = () => {
         canSeeKardex,
         canSeeWarehouses,
         canSeeReports,
+        canSeeCompanyDashboard,
     ]);
 
     return (
@@ -1179,6 +1193,15 @@ const LayoutDashboardContent: React.FC = () => {
                                 icon="🏬"
                                 label="Almacenes"
                                 isActive={currentView === "warehouses"}
+                            />
+                        )}
+
+                        {canSeeCompanyDashboard && (
+                            <SidebarItem
+                                view="companyDashboard"
+                                icon="🏢"
+                                label="Dashboard empresa"
+                                isActive={currentView === "companyDashboard"}
                             />
                         )}
 
@@ -1734,7 +1757,9 @@ const LayoutDashboardContent: React.FC = () => {
                         currentView === "cash" ||
                         currentView === "delivery"
                             ? "p-0 overflow-hidden"
-                            : "p-4 overflow-y-auto"
+                            : currentView === "companyDashboard"
+                              ? "overflow-y-auto px-3 py-4 sm:px-4 lg:px-5"
+                              : "p-4 overflow-y-auto"
                     }`}
                 >
                     {currentView === "floors" && (
@@ -2102,6 +2127,7 @@ const LayoutDashboardContent: React.FC = () => {
                         <Delivery onGoToCashRegister={handleGoToCashRegister} />
                     )}
                     {currentView === "branch" && <BranchSettings />}
+                    {currentView === "companyDashboard" && <CompanyDashboard />}
                 </main>
             </div>
         </div>
