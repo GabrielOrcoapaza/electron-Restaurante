@@ -28,6 +28,9 @@ export function filterPersonsForCustomerSearch<T extends PersonLike>(
 
     const lower = term.toLowerCase();
     const digitsOnly = term.replace(/\s/g, "");
+    if (options?.isFactura && /^\d{8}$/.test(digitsOnly)) {
+        return [];
+    }
     const isFullDocument =
         /^\d{8}$/.test(digitsOnly) || /^\d{11}$/.test(digitsOnly);
 

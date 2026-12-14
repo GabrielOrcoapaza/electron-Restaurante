@@ -17,6 +17,26 @@ import {
     getVoidConvertBlockedMessage,
     isWithinVoidConvertWindow,
 } from "../../utils/issuedDocumentVoidPolicy";
+import {
+    isBoletaDocumentCode,
+    isFacturaDocumentCode,
+    saleDocumentSlotFromDoc,
+} from "../../utils/sunatDocumentCodes";
+
+function digitsOnlyDocumentTerm(term: string): string {
+    return (term || "").trim().replace(/\s/g, "");
+}
+
+/** Factura: solo RUC (11). Boleta/NV: DNI (8) o RUC (11). */
+function canLookupClientByDocument(
+    term: string,
+    options: { rucOnly: boolean },
+): boolean {
+    const digits = digitsOnlyDocumentTerm(term);
+    if (/^\d{11}$/.test(digits)) return true;
+    if (options.rucOnly) return false;
+    return /^\d{8}$/.test(digits);
+}
 
 interface SelectedClient {
     id: string;
@@ -115,7 +135,11 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                 documentType: sourceDocument.person.documentType,
                 documentNumber: sourceDocument.person.documentNumber,
             });
-            setClientSearchTerm(sourceDocument.person.name || "");
+            setClientSearchTerm(
+                sourceDocument.person.documentNumber ||
+                    sourceDocument.person.name ||
+                    "",
+            );
         } else {
             setSelectedClient(null);
             setClientSearchTerm("");
@@ -144,14 +168,51 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
     const selectedTargetDoc = targetDocuments.find(
         (d: { id: string }) => d.id === targetDocumentId,
     );
-    const isFactura = selectedTargetDoc?.code === "01";
+    const isFactura =
+        isFacturaDocumentCode(selectedTargetDoc?.code) ||
+        saleDocumentSlotFromDoc(selectedTargetDoc) === "F";
+    const isBoleta =
+        isBoletaDocumentCode(selectedTargetDoc?.code) ||
+        saleDocumentSlotFromDoc(selectedTargetDoc) === "B";
 
-    const handleSearchSunat = async () => {
-        const term = (clientSearchTerm || "").trim().replace(/\s/g, "");
+    useEffect(() => {
+        if (!isFactura) return;
+        if (
+            selectedClient &&
+            (selectedClient.documentType || "").toUpperCase() !== "RUC"
+        ) {
+            setSelectedClient(null);
+            const digits = digitsOnlyDocumentTerm(clientSearchTerm);
+            if (/^\d{8}$/.test(digits)) setClientSearchTerm("");
+        }
+    }, [targetDocumentId, isFactura]);
+
+    const runDocumentLookup = () => {
+        const digits = digitsOnlyDocumentTerm(clientSearchTerm);
+        if (!canLookupClientByDocument(clientSearchTerm, { rucOnly: isFactura })) {
+            showToast(
+                isFactura
+                    ? "Para factura ingrese solo RUC (11 dígitos) y pulse la lupa."
+                    : "Ingrese DNI (8 dígitos) o RUC (11 dígitos) y pulse la lupa.",
+                "warning",
+            );
+            return;
+        }
+        void handleSearchSunat(digits);
+    };
+
+    const handleSearchSunat = async (termOverride?: string) => {
+        const term = termOverride ?? digitsOnlyDocumentTerm(clientSearchTerm);
         if (!/^\d+$/.test(term) || !companyData?.branch?.id) return;
         const isRuc = term.length === 11;
         const isDni = term.length === 8;
-        if (isFactura && !isRuc) return;
+        if (isFactura && !isRuc) {
+            showToast(
+                "Para factura solo se permite RUC (11 dígitos), no DNI.",
+                "warning",
+            );
+            return;
+        }
         if (!isRuc && !isDni) return;
         const documentType = isRuc ? "RUC" : "DNI";
         try {
@@ -165,7 +226,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
             const result = data?.searchPersonByDocument;
             if (!result?.person) {
                 showToast(
-                    "No se encontr? el documento en SUNAT ni en el sistema.",
+                    "No se encontró el documento en SUNAT ni en el sistema.",
                     "error",
                 );
                 return;
@@ -291,7 +352,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
 
         if (
             isSameTypeConversion &&
-            selectedTargetDoc?.code === "03" &&
+            isBoleta &&
             !sourceDocument.person?.id &&
             !selectedClient?.id
         ) {
@@ -302,7 +363,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
         }
 
         if (!user?.id || !branchId) {
-            setError("No se encontr? el usuario o la sucursal activa");
+            setError("No se encontró el usuario o la sucursal activa");
             return;
         }
 
@@ -516,12 +577,12 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                 </div>
                             )}
 
-                            {(isFactura || selectedTargetDoc?.code === "03") && (
-                                <div className="flex flex-col gap-3 mb-6">
+                            <div className="flex flex-col gap-3 mb-6">
                                     <div className="flex items-center justify-between">
                                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                                            Cliente{" "}
-                                            {isFactura && "(Requerido RUC)"}
+                                            {isFactura
+                                                ? "RUC (obligatorio)"
+                                                : "Cliente"}
                                         </label>
                                         <div className="flex gap-2">
                                             <button
@@ -552,7 +613,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                                 type="text"
                                                 placeholder={
                                                     isFactura
-                                                        ? "Buscar por RUC o Raz?n Social..."
+                                                        ? "Ingrese RUC (11 dígitos) o razón social..."
                                                         : "Buscar por DNI, RUC o Nombre..."
                                                 }
                                                 value={clientSearchTerm}
@@ -565,14 +626,14 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                                 onKeyDown={(e) => {
                                                     if (e.key === "Enter") {
                                                         e.preventDefault();
-                                                        handleSearchSunat();
+                                                        runDocumentLookup();
                                                     }
                                                 }}
                                                 className="flex-1 bg-transparent py-3.5 px-4 text-sm font-bold text-slate-700 outline-none dark:text-slate-200"
                                             />
                                             <button
                                                 type="button"
-                                                onClick={handleSearchSunat}
+                                                onClick={runDocumentLookup}
                                                 disabled={
                                                     clientsLoading ||
                                                     sunatSearchLoading
@@ -671,7 +732,6 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                         </p>
                                     )}
                                 </div>
-                            )}
                         </>
                     )}
 
@@ -693,7 +753,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                             }
                             className="flex-[2] h-14 rounded-2xl bg-emerald-600 text-xs font-black uppercase tracking-widest text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700 disabled:opacity-50 dark:shadow-none"
                         >
-                            {converting ? "Procesando..." : "Confirmar Conversi?n"}
+                            {converting ? "Procesando..." : "Confirmar Conversión"}
                         </button>
                     </div>
                 </div>

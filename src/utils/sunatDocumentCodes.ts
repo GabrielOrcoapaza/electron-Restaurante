@@ -1,7 +1,9 @@
 /** Normaliza códigos SUNAT de comprobante (01, 03, 80, etc.). */
 export function normalizeSunatDocCode(code: unknown): string {
-    const raw = String(code ?? "").trim();
+    let raw = String(code ?? "").trim();
     if (!raw) return "";
+    // GraphQL suele enviar enums con prefijo A_ (p. ej. A_01, A_03, A_80).
+    if (raw.startsWith("A_")) raw = raw.slice(2);
     if (raw === "1") return "01";
     if (raw === "3") return "03";
     if (/^\d+$/.test(raw) && raw.length <= 2) return raw.padStart(2, "0");

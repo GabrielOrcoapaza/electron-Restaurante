@@ -72,6 +72,26 @@ import {
     logPersonSearchResult,
 } from "../../utils/clientSearchUtils";
 import { buildTipGraphqlPayments } from "../../utils/buildTipGraphqlPayments";
+import {
+    isBoletaDocumentCode,
+    isFacturaDocumentCode,
+    isSunatBillableDocumentCode,
+    saleDocumentSlotFromDoc,
+} from "../../utils/sunatDocumentCodes";
+
+function isFacturaPayDocument(doc: { code?: unknown } | null | undefined) {
+    return (
+        isFacturaDocumentCode(doc?.code) ||
+        saleDocumentSlotFromDoc(doc) === "F"
+    );
+}
+
+function isBoletaPayDocument(doc: { code?: unknown } | null | undefined) {
+    return (
+        isBoletaDocumentCode(doc?.code) ||
+        saleDocumentSlotFromDoc(doc) === "B"
+    );
+}
 
 type CashPayProps = {
     table: Table | null;
@@ -233,6 +253,8 @@ const CashPay: React.FC<CashPayProps> = ({
     const [showCreateClientModal, setShowCreateClientModal] = useState(false);
     const [showEditClientModal, setShowEditClientModal] = useState(false);
     const [clientSearchTerm, setClientSearchTerm] = useState("");
+    /** Tras elegir Factura, el buscador solo admite RUC hasta tener cliente válido. */
+    const [requireRucClient, setRequireRucClient] = useState(false);
     /** Evita cargar toda la lista de personas al abrir caja (suele ser la query más pesada). */
     const [enableBranchClientsQuery, setEnableBranchClientsQuery] =
         useState(false);
@@ -684,20 +706,20 @@ const CashPay: React.FC<CashPayProps> = ({
     /** Orden: nota / otros, boleta (03), factura (01) — coincide con el flujo típico de caja. */
     const payDocumentsOrdered = useMemo(() => {
         const weight = (d: any) =>
-            String(d.code) === "01" ? 3 : String(d.code) === "03" ? 2 : 1;
+            isFacturaPayDocument(d) ? 3 : isBoletaPayDocument(d) ? 2 : 1;
         return [...documents].sort((a, b) => weight(a) - weight(b));
     }, [documents]);
 
     const payDocumentButtonLabel = (doc: any) => {
-        const c = String(doc.code || "").trim();
-        if (c === "01") return "Factura";
-        if (c === "03") return "Boleta";
+        if (isFacturaPayDocument(doc)) return "Factura";
+        if (isBoletaPayDocument(doc)) return "Boleta";
         return doc.description || "Documento";
     };
 
     const filteredClients = filterPersonsForCustomerSearch(
         allClients,
         clientSearchTerm,
+        { isFactura: requireRucClient },
     );
 
     const cashRegisters = cashRegistersData?.cashRegistersByBranch || [];
@@ -1022,10 +1044,63 @@ const CashPay: React.FC<CashPayProps> = ({
             setSelectedCashRegisterId(cashRegisters[0].id);
     }, [cashRegisters, selectedCashRegisterId]);
 
+    useEffect(() => {
+        setRequireRucClient(false);
+    }, [operation?.id]);
+
+    useEffect(() => {
+        if (!requireRucClient) return;
+        if (
+            selectedClient &&
+            (selectedClient.documentType || "").toUpperCase() !== "RUC"
+        ) {
+            clearClientSelection();
+        }
+    }, [requireRucClient, selectedClient?.id, selectedClient?.documentType]);
+
+    const validateFacturaClientForPay = (): boolean => {
+        if (!selectedClientId) {
+            showToast(
+                "Para emitir una FACTURA debe ingresar y seleccionar un cliente con RUC (11 dígitos).",
+                "error",
+            );
+            return false;
+        }
+        if ((selectedClient?.documentType || "").toUpperCase() !== "RUC") {
+            showToast(
+                "Para emitir una FACTURA el cliente debe tener RUC, no DNI.",
+                "error",
+            );
+            return false;
+        }
+        const rucDigits = (selectedClient?.documentNumber || "").replace(
+            /\s/g,
+            "",
+        );
+        if (!/^\d{11}$/.test(rucDigits)) {
+            showToast(
+                "Para FACTURA el RUC del cliente debe tener 11 dígitos.",
+                "error",
+            );
+            return false;
+        }
+        return true;
+    };
+
     const handleSearchSunat = async () => {
         const term = (clientSearchTerm || "").trim().replace(/\s/g, "");
         if (!/^\d+$/.test(term) || !companyData?.branch?.id) return;
-        const documentType = term.length === 11 ? "RUC" : "DNI";
+        const isRuc = term.length === 11;
+        const isDni = term.length === 8;
+        if (requireRucClient && !isRuc) {
+            showToast(
+                "Para factura solo se permite RUC (11 dígitos), no DNI.",
+                "warning",
+            );
+            return;
+        }
+        if (!isRuc && !isDni) return;
+        const documentType = isRuc ? "RUC" : "DNI";
         try {
             const { data } = await searchPersonByDocument({
                 variables: {
@@ -1395,22 +1470,12 @@ const CashPay: React.FC<CashPayProps> = ({
             return;
         }
 
-        const isFacturaDoc = String(docForPay.code) === "01";
+        const isFacturaDoc = isFacturaPayDocument(docForPay);
         if (isFacturaDoc) {
-            if (!selectedClientId) {
-                showToast(
-                    "Para emitir una FACTURA debe seleccionar un cliente con RUC",
-                    "error",
-                );
-                return;
-            }
-            if ((selectedClient?.documentType || "").toUpperCase() !== "RUC") {
-                showToast(
-                    "Para emitir una FACTURA el cliente debe tener un RUC válido",
-                    "error",
-                );
-                return;
-            }
+            setRequireRucClient(true);
+            if (!validateFacturaClientForPay()) return;
+        } else {
+            setRequireRucClient(false);
         }
 
         const cashRegisterIdToUse =
@@ -1491,24 +1556,10 @@ const CashPay: React.FC<CashPayProps> = ({
             return;
         }
 
-        const isFacturaDoc = String(docForPay.code) === "01";
+        const isFacturaDoc = isFacturaPayDocument(docForPay);
 
-        // ✅ VALIDACIONES SUNAT: Factura requiere cliente con RUC
-        if (isFacturaDoc) {
-            if (!selectedClientId) {
-                showToast(
-                    "Para emitir una FACTURA debe seleccionar un cliente con RUC",
-                    "error",
-                );
-                return;
-            }
-            if ((selectedClient?.documentType || "").toUpperCase() !== "RUC") {
-                showToast(
-                    "Para emitir una FACTURA el cliente debe tener un RUC válido",
-                    "error",
-                );
-                return;
-            }
+        if (isFacturaDoc && !validateFacturaClientForPay()) {
+            return;
         }
 
         // Si no hay caja seleccionada, usar la primera disponible
@@ -2042,7 +2093,7 @@ const CashPay: React.FC<CashPayProps> = ({
             const documentCode = selectedDocument?.code || "N/A";
             const documentDescription = selectedDocument?.description || "N/A";
             const isBillableDocument =
-                documentCode === "01" || documentCode === "03"; // FACTURA o BOLETA
+                isSunatBillableDocumentCode(documentCode);
             console.log(`   - ID de Documento: ${documentId}`);
             console.log(
                 `   - Código de Documento: ${documentCode} (${documentDescription})`,
@@ -2245,7 +2296,7 @@ const CashPay: React.FC<CashPayProps> = ({
                 const documentDescription =
                     selectedDocumentOk?.description || "";
                 const isBillableDocument =
-                    documentCode === "01" || documentCode === "03"; // FACTURA o BOLETA
+                    isSunatBillableDocumentCode(documentCode);
                 const isBranchBillingEnabled =
                     companyData?.branch?.isBilling || false;
 
@@ -3196,6 +3247,20 @@ const CashPay: React.FC<CashPayProps> = ({
                     <ClientSearchBar
                         variant="cash"
                         compactPlaceholder={isXs}
+                        isFactura={requireRucClient}
+                        label={
+                            requireRucClient
+                                ? "RUC (obligatorio para factura)"
+                                : undefined
+                        }
+                        onInvalidSunatSearch={() =>
+                            showToast(
+                                requireRucClient
+                                    ? "Para factura ingrese solo RUC (11 dígitos) y pulse la lupa."
+                                    : "Ingrese DNI (8 dígitos) o RUC (11 dígitos) y pulse la lupa.",
+                                "warning",
+                            )
+                        }
                         searchTerm={clientSearchTerm}
                         onSearchTermChange={(value) => {
                             setEnableBranchClientsQuery(true);
@@ -4269,15 +4334,11 @@ const CashPay: React.FC<CashPayProps> = ({
                                     }}
                                 >
                                     {payDocumentsOrdered.map((d: any) => {
-                                        const code = String(
-                                            d.code || "",
-                                        ).trim();
-                                        const bg =
-                                            code === "01"
-                                                ? "#4f46e5"
-                                                : code === "03"
-                                                  ? "#059669"
-                                                  : "#475569";
+                                        const bg = isFacturaPayDocument(d)
+                                            ? "#4f46e5"
+                                            : isBoletaPayDocument(d)
+                                              ? "#059669"
+                                              : "#475569";
                                         const disabled =
                                             isProcessing || !paymentsCoverDebt;
                                         return (
