@@ -1760,6 +1760,48 @@ export const GET_SOLD_PRODUCTS_REPORT = gql`
     }
 `;
 
+// Reporte de compras (operaciones + productos agregados)
+export const GET_PURCHASES_REPORT = gql`
+    query GetPurchasesReport(
+        $branchId: ID!
+        $startDate: Date!
+        $endDate: Date!
+        $productTypes: [String]
+        $personId: ID
+        $includeCancelled: Boolean
+    ) {
+        purchasesReport(
+            branchId: $branchId
+            startDate: $startDate
+            endDate: $endDate
+            productTypes: $productTypes
+            personId: $personId
+            includeCancelled: $includeCancelled
+        ) {
+            operations {
+                ${PURCHASE_OPERATION_FIELDS}
+            }
+            products {
+                id
+                code
+                name
+                productType
+                totalQuantity
+                avgUnitPrice
+                totalAmount
+            }
+            summary {
+                totalOperations
+                totalAmount
+                totalSubtotal
+                totalIgv
+                totalItemsQuantity
+                cancelledOperations
+            }
+        }
+    }
+`;
+
 // Consolidado de platos y bebidas facturados agrupados por categoría (documentos emitidos válidos)
 export const GET_CATEGORY_SALES_REPORT = gql`
     query GetCategorySalesReport(

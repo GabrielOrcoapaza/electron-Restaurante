@@ -43,6 +43,7 @@ import ReportDriverDelivery from "../modules/reports/reportDriverDelivery";
 import ReportClientSales from "../modules/reports/reportClientSales";
 import ReportExpense from "../modules/reports/reportExpense";
 import ReportTip from "../modules/reports/reportTip";
+import ReportPurchase from "../modules/reports/reportPurchase";
 import Observation from "../modules/configuration/observation";
 import Subcategory from "../modules/configuration/subcategory";
 import CategoryModule from "../modules/configuration/category";
@@ -306,6 +307,7 @@ const LayoutDashboardContent: React.FC = () => {
         | "clients"
         | "expenses"
         | "tips"
+        | "purchases"
     >("sales");
     const [selectedCashTable, setSelectedCashTable] = useState<Table | null>(
         null,
@@ -870,6 +872,8 @@ const LayoutDashboardContent: React.FC = () => {
                                           ? "Visualiza ventas de platos y bebidas agrupadas por categoría."
                                           : reportType === "expenses"
                                             ? "Visualiza compras, gastos manuales y egresos de caja."
+                                            : reportType === "purchases"
+                                              ? "Historial y totales de compras a proveedores."
                                           : reportType === "drivers"
                                             ? "Visualiza las entregas delivery realizadas por cada motorizado."
                                           : reportType === "clients"
@@ -941,6 +945,10 @@ const LayoutDashboardContent: React.FC = () => {
         hasPermission("cash.register_movements") ||
         hasPermission("reports.sales");
     const canSeeTipsReport = canSeeReports;
+    const canSeePurchaseReport =
+        isAdmin ||
+        hasPermission("purchases.manage") ||
+        hasPermission("reports.sales");
 
     // Tras login (login.tsx): abrir vista Mesas si el usuario tiene permiso
     useEffect(() => {
@@ -1273,7 +1281,7 @@ const LayoutDashboardContent: React.FC = () => {
             >
                 {/* Header Principal: título | sucursal centrada | empleado + notificaciones */}
                 <header
-                    className="flex items-center justify-between border-b border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-950"
+                    className="relative z-30 flex items-center justify-between border-b border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-950"
                     style={{
                         gap: isMobile ? "0.75rem" : isCompactPos ? "0.5rem" : "1.5rem",
                         padding: isCompactPos
@@ -1782,7 +1790,7 @@ const LayoutDashboardContent: React.FC = () => {
 
                 {/* Contenido */}
                 <main
-                    className={`flex flex-1 flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100 ${
+                    className={`relative z-10 flex flex-1 flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100 ${
                         currentView === "cash" ||
                         currentView === "delivery"
                             ? "p-0 overflow-hidden"
@@ -1945,6 +1953,21 @@ const LayoutDashboardContent: React.FC = () => {
                                         Egresos
                                     </button>
                                 )}
+                                {canSeePurchaseReport && (
+                                    <button
+                                        onClick={() =>
+                                            setReportType("purchases")
+                                        }
+                                        className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                                            reportType === "purchases"
+                                                ? "bg-emerald-700 text-white dark:bg-emerald-600"
+                                                : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                                        }`}
+                                    >
+                                        <span>📦</span>
+                                        Compras
+                                    </button>
+                                )}
                                 {canSeeTipsReport && (
                                     <button
                                         onClick={() => setReportType("tips")}
@@ -1969,6 +1992,8 @@ const LayoutDashboardContent: React.FC = () => {
                                 <ReportCategorySales />
                             ) : reportType === "expenses" ? (
                                 <ReportExpense />
+                            ) : reportType === "purchases" ? (
+                                <ReportPurchase />
                             ) : reportType === "tips" ? (
                                 <ReportTip />
                             ) : reportType === "drivers" ? (

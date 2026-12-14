@@ -11,6 +11,11 @@ import type {
 } from "./reportTip";
 import type { EmployeeDishLine, EmployeeSalesRankItem, UserSaleOperation } from "./reportEmployee";
 import type { CancellationItem } from "./reportCancel";
+import type {
+    PurchaseReportOperation,
+    PurchasedProductItem,
+    PurchasesReportSummary,
+} from "./reportPurchase";
 import {
     getUsedSalesReportPaymentMethods,
     type SalesReportPaymentSummary,
@@ -159,6 +164,58 @@ export async function downloadExpenseReport(
     return exportToExcel({
         filename: `egresos_${range.startDate}_${range.endDate}`,
         sheets: [{ name: "Egresos", rows }],
+    });
+}
+
+export async function downloadPurchasesReport(
+    operations: PurchaseReportOperation[],
+    products: PurchasedProductItem[],
+    summary: PurchasesReportSummary | null,
+    range: DateRange,
+): Promise<ExportToExcelResult> {
+    const opRows: ExcelRow[] = operations.map((op) => ({
+        Orden: op.order,
+        Fecha: formatDateTime(op.operationDate),
+        Proveedor: op.person?.name ?? "Sin proveedor",
+        Usuario: op.user?.fullName ?? "",
+        Subtotal: roundMoney(op.subtotal),
+        IGV: roundMoney(op.igvAmount),
+        Total: roundMoney(op.total),
+        Estado: op.status === "CANCELLED" ? "Anulado" : "Completado",
+        Notas: op.notes ?? "",
+    }));
+
+    if (summary) {
+        opRows.push({
+            Orden: "TOTAL",
+            Fecha: `${summary.totalOperations} compras`,
+            Proveedor: "",
+            Usuario: "",
+            Subtotal: roundMoney(summary.totalSubtotal),
+            IGV: roundMoney(summary.totalIgv),
+            Total: roundMoney(summary.totalAmount),
+            Estado: summary.cancelledOperations
+                ? `${summary.cancelledOperations} anuladas`
+                : "",
+            Notas: "",
+        });
+    }
+
+    const productRows: ExcelRow[] = products.map((item) => ({
+        Código: item.code,
+        Producto: item.name,
+        Tipo: item.productType ?? "",
+        Cantidad: item.totalQuantity,
+        "Precio promedio": roundMoney(item.avgUnitPrice),
+        Total: roundMoney(item.totalAmount),
+    }));
+
+    return exportToExcel({
+        filename: `compras_${range.startDate}_${range.endDate}`,
+        sheets: [
+            { name: "Compras", rows: opRows },
+            { name: "Productos", rows: productRows },
+        ],
     });
 }
 

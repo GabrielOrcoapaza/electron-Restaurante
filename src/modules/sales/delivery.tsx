@@ -66,6 +66,12 @@ import {
 } from "../../utils/operationStock";
 import { ComboSelectorModal } from "../../components/ComboSelectorModal";
 import { invokeLocalIssuedDocumentPrint } from "../../utils/localDocumentPrint";
+import {
+    findSaleDocumentBySlot,
+    isFacturaDocumentCode,
+    isSunatBillableDocumentCode,
+    saleDocumentSlotFromDoc,
+} from "../../utils/sunatDocumentCodes";
 import { resolveClientDeviceIdForPrint } from "../../utils/deviceIdForPrint";
 import { getLocalTicketPrinterStorage } from "../../utils/localPrinterPreference";
 import {
@@ -624,7 +630,9 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
         fetchPolicy: "network-only",
     });
 
-    const documents = documentsData?.documentsByBranch || [];
+    const documents = (documentsData?.documentsByBranch || []).filter(
+        (doc: { isActive?: boolean }) => doc.isActive !== false,
+    );
 
     // Obtener cajas registradoras (siempre del servidor, no caché)
     const { data: cashRegistersData } = useQuery(GET_CASH_REGISTERS_BY_BRANCH, {
@@ -663,10 +671,16 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
     const [createPersonMutation] = useMutation(CREATE_PERSON);
 
     // Factura (código 01) exige cliente con RUC; 01 y 03 se envían a SUNAT (misma regla que cashPay)
-    const selectedDoc = documents.find((d: any) => d.id === selectedDocument);
-    const isFactura = selectedDoc?.code === "01";
+    const selectedDoc = documents.find(
+        (d: any) => String(d.id) === String(selectedDocument),
+    );
+    const isFactura =
+        isFacturaDocumentCode(selectedDoc?.code) ||
+        saleDocumentSlotFromDoc(selectedDoc) === "F";
     const isSunatBillableDocument =
-        selectedDoc?.code === "01" || selectedDoc?.code === "03";
+        isSunatBillableDocumentCode(selectedDoc?.code) ||
+        saleDocumentSlotFromDoc(selectedDoc) === "B" ||
+        saleDocumentSlotFromDoc(selectedDoc) === "F";
 
     const getCartLineTotal = (item: CartItem) =>
         Number(item.total) ||
@@ -1697,9 +1711,12 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
 
     // Al cambiar a Factura, quitar cliente si no tiene RUC
     useEffect(() => {
-        const doc = documents.find((d: any) => d.id === selectedDocument);
+        const doc = documents.find(
+            (d: any) => String(d.id) === String(selectedDocument),
+        );
         if (
-            doc?.code === "01" &&
+            (isFacturaDocumentCode(doc?.code) ||
+                saleDocumentSlotFromDoc(doc) === "F") &&
             selectedPerson &&
             (selectedPerson.documentType || "").toUpperCase() !== "RUC"
         ) {
@@ -1876,7 +1893,11 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
     // Por defecto: primer tipo de documento (ej. Nota de venta) y primera caja en información de pago
     useEffect(() => {
         if (documents.length > 0 && !selectedDocument) {
-            setSelectedDocument(documents[0].id);
+            const defaultNv =
+                findSaleDocumentBySlot(documents, "NV") ?? documents[0];
+            if (defaultNv?.id != null) {
+                setSelectedDocument(String(defaultNv.id));
+            }
         }
     }, [documents, selectedDocument]);
     useEffect(() => {

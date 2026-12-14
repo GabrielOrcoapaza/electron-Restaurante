@@ -3,6 +3,11 @@ import ClientSearchBar, {
     type EditClientForModal,
 } from '../../components/ClientSearchBar';
 import ConfirmModal from '../../components/ConfirmModal';
+import {
+    findSaleDocumentBySlot,
+    saleDocumentSlotFromDoc,
+    type SaleDocumentSlot,
+} from '../../utils/sunatDocumentCodes';
 
 type ToastType = 'success' | 'error' | 'info' | 'warning';
 
@@ -53,27 +58,7 @@ const roundMoney2 = (n: number): number =>
 
 export type { EditClientForModal };
 
-type DocAbbrev = 'NV' | 'B' | 'F';
-
-const documentToAbbrev = (doc: any): DocAbbrev => {
-    if (doc?.code === '01') return 'F';
-    if (doc?.code === '03') return 'B';
-    return 'NV';
-};
-
-const findDocumentByAbbrev = (
-    docs: any[],
-    abbrev: DocAbbrev,
-): any | undefined => {
-    if (abbrev === 'F') return docs.find((d) => d.code === '01');
-    if (abbrev === 'B') return docs.find((d) => d.code === '03');
-    return (
-        docs.find((d) => d.code !== '01' && d.code !== '03') ??
-        docs.find((d) =>
-            (d.description || '').toUpperCase().includes('NOTA'),
-        )
-    );
-};
+type DocAbbrev = SaleDocumentSlot;
 
 /** Etiquetas y colores alineados con cashPay.tsx */
 const docTypeButtonLabel = (abbrev: DocAbbrev, doc?: any): string => {
@@ -219,13 +204,13 @@ const PayDeliveryCheckout: React.FC<PayDeliveryCheckoutProps> = ({
         (d: any) => String(d.id) === String(selectedDocument),
     );
     const docAbbrev: DocAbbrev = selectedDoc
-        ? documentToAbbrev(selectedDoc)
+        ? saleDocumentSlotFromDoc(selectedDoc)
         : 'NV';
 
     const selectDocAbbrev = (abbrev: DocAbbrev) => {
-        const doc = findDocumentByAbbrev(documents, abbrev);
-        if (doc) {
-            setSelectedDocument(doc.id);
+        const doc = findSaleDocumentBySlot(documents, abbrev);
+        if (doc?.id != null) {
+            setSelectedDocument(String(doc.id));
             const docSerials = doc.serials || [];
             setSelectedSerial(docSerials[0]?.serial || '');
         }
@@ -331,7 +316,7 @@ const PayDeliveryCheckout: React.FC<PayDeliveryCheckoutProps> = ({
                         </p>
                         <div className="flex flex-wrap gap-2">
                             {(['NV', 'B', 'F'] as DocAbbrev[]).map((type) => {
-                                const doc = findDocumentByAbbrev(documents, type);
+                                const doc = findSaleDocumentBySlot(documents, type);
                                 const isSelected = docAbbrev === type;
                                 const accent = docTypeButtonAccent(type);
                                 return (
@@ -340,7 +325,15 @@ const PayDeliveryCheckout: React.FC<PayDeliveryCheckoutProps> = ({
                                         type="button"
                                         onClick={() => selectDocAbbrev(type)}
                                         disabled={isSaving || !doc}
-                                        title={doc?.description}
+                                        title={
+                                            doc
+                                                ? doc.description
+                                                : type === 'B'
+                                                  ? 'Boleta (03) no configurada en esta sucursal'
+                                                  : type === 'F'
+                                                    ? 'Factura (01) no configurada en esta sucursal'
+                                                    : 'Nota de venta no configurada'
+                                        }
                                         className={`rounded-md border-2 text-[0.72rem] font-extrabold leading-tight transition-all hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-30 ${
                                             isSelected
                                                 ? ''
