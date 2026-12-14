@@ -327,7 +327,7 @@ const PayDeliveryCheckout: React.FC<PayDeliveryCheckoutProps> = ({
                                         disabled={isSaving || !doc}
                                         title={
                                             doc
-                                                ? doc.description
+                                                ? doc.description ?? undefined
                                                 : type === 'B'
                                                   ? 'Boleta (03) no configurada en esta sucursal'
                                                   : type === 'F'

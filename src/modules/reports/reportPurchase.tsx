@@ -268,23 +268,23 @@ const ReportPurchase: React.FC = () => {
 
             {summary && (
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                    <motionCard
+                    <MotionCard
                         label="Compras"
                         value={String(summary.totalOperations)}
                     />
-                    <motionCard
+                    <MotionCard
                         label="Total comprado"
                         value={currencyFormatter.format(summary.totalAmount)}
                     />
-                    <motionCard
+                    <MotionCard
                         label="Subtotal"
                         value={currencyFormatter.format(summary.totalSubtotal)}
                     />
-                    <motionCard
+                    <MotionCard
                         label="IGV"
                         value={currencyFormatter.format(summary.totalIgv)}
                     />
-                    <motionCard
+                    <MotionCard
                         label="Anuladas (periodo)"
                         value={String(summary.cancelledOperations)}
                         warn={summary.cancelledOperations > 0}
@@ -350,7 +350,7 @@ const ReportPurchase: React.FC = () => {
     );
 };
 
-function motionCard({
+function MotionCard({
     label,
     value,
     warn,

@@ -22,11 +22,12 @@ export function isSunatBillableDocumentCode(code: unknown): boolean {
 
 export type SaleDocumentSlot = "NV" | "B" | "F";
 
-type BranchDocument = {
+export type BranchDocument = {
     id?: string;
     code?: unknown;
     description?: string | null;
     isActive?: boolean;
+    serials?: { serial?: string }[];
 };
 
 function activeBranchDocuments(docs: BranchDocument[]): BranchDocument[] {
