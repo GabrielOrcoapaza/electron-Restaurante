@@ -19,6 +19,7 @@ import LoginKitchen from "./modules/kitchen/LoginKitchen";
 import KitchenScreen from "./modules/kitchen/KitchenScreen";
 import PromotionsScreen from "./modules/kitchen/PromotionsScreen";
 import MandatoryUpdateOverlay from "./components/MandatoryUpdateOverlay";
+import ChristmasDecorations from "./components/ChristmasDecorations";
 import "./App.css";
 
 const isElectron = navigator.userAgent.toLowerCase().includes("electron");
@@ -149,6 +150,7 @@ const AppRoutes = () => {
 function App() {
     return (
         <Router>
+            <ChristmasDecorations />
             <MandatoryUpdateOverlay />
             <AppRoutes />
         </Router>

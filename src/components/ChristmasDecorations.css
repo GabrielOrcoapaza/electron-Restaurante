@@ -1,0 +1,165 @@
+.christmas-decorations {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 9990;
+    overflow: hidden;
+}
+
+.christmas-snowflake {
+    position: absolute;
+    top: -12%;
+    color: #fff;
+    font-size: var(--flake-size, 14px);
+    opacity: var(--flake-opacity, 0.85);
+    text-shadow: 0 0 6px rgba(255, 255, 255, 0.6);
+    animation: christmas-fall var(--flake-duration, 12s) linear infinite;
+    animation-delay: var(--flake-delay, 0s);
+    will-change: transform;
+}
+
+@keyframes christmas-fall {
+    0% {
+        transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    100% {
+        transform: translate3d(var(--flake-drift, 40px), 110vh, 0)
+            rotate(360deg);
+    }
+}
+
+.christmas-garland {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 28px;
+    z-index: 9991;
+    pointer-events: none;
+    background: linear-gradient(
+        180deg,
+        rgba(15, 23, 42, 0.35) 0%,
+        transparent 100%
+    );
+}
+
+.christmas-garland-wire {
+    position: absolute;
+    top: 10px;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(
+        90deg,
+        #166534,
+        #15803d 25%,
+        #166534 50%,
+        #15803d 75%,
+        #166534
+    );
+    border-radius: 999px;
+    opacity: 0.9;
+    transform: translateY(2px);
+}
+
+.christmas-lights {
+    position: absolute;
+    top: 2px;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-evenly;
+    padding: 0 8px;
+}
+
+.christmas-bulb {
+    width: 10px;
+    height: 14px;
+    border-radius: 50% 50% 45% 45%;
+    box-shadow: 0 0 8px currentColor;
+    animation: christmas-bulb-glow 1.4s ease-in-out infinite;
+    animation-delay: var(--bulb-delay, 0s);
+}
+
+.christmas-bulb--red {
+    color: #ef4444;
+    background: #ef4444;
+}
+.christmas-bulb--green {
+    color: #22c55e;
+    background: #22c55e;
+}
+.christmas-bulb--gold {
+    color: #fbbf24;
+    background: #fbbf24;
+}
+.christmas-bulb--blue {
+    color: #38bdf8;
+    background: #38bdf8;
+}
+
+@keyframes christmas-bulb-glow {
+    0%,
+    100% {
+        opacity: 0.45;
+        filter: brightness(0.9);
+    }
+    50% {
+        opacity: 1;
+        filter: brightness(1.25);
+    }
+}
+
+.christmas-greeting {
+    position: fixed;
+    top: 34px;
+    right: 12px;
+    z-index: 9991;
+    pointer-events: none;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #fefce8;
+    background: linear-gradient(
+        135deg,
+        rgba(185, 28, 28, 0.88),
+        rgba(22, 101, 52, 0.88)
+    );
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+    backdrop-filter: blur(6px);
+}
+
+.christmas-corner-tree {
+    position: fixed;
+    bottom: 16px;
+    left: 16px;
+    z-index: 9991;
+    pointer-events: none;
+    font-size: 2rem;
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
+    animation: christmas-tree-sway 4s ease-in-out infinite;
+}
+
+@keyframes christmas-tree-sway {
+    0%,
+    100% {
+        transform: rotate(-3deg);
+    }
+    50% {
+        transform: rotate(3deg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .christmas-snowflake,
+    .christmas-bulb,
+    .christmas-corner-tree {
+        animation: none;
+    }
+}
