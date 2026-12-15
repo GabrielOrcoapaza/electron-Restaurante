@@ -408,13 +408,19 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
-            <div className="w-full max-w-2xl overflow-hidden rounded-[32px] bg-white shadow-2xl dark:bg-slate-900 max-h-[90vh] flex flex-col">
-                <div className="bg-emerald-600 p-8 text-white flex-shrink-0">
-                    <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/20 mb-4">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-5 sm:p-8 bg-slate-900/60 backdrop-blur-sm">
+            <div className="flex w-full max-w-md flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl ring-1 ring-black/5 dark:border-slate-700 dark:bg-slate-900 max-h-[min(85vh,40rem)] sm:max-w-lg">
+                <div className="relative flex-shrink-0 bg-emerald-600 px-5 py-4 text-white sm:px-6 sm:py-5">
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        disabled={converting}
+                        aria-label="Cerrar"
+                        className="absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-white transition-all hover:bg-white/25 disabled:cursor-not-allowed disabled:opacity-40 sm:right-4 sm:top-4 sm:h-9 sm:w-9"
+                    >
                         <svg
                             xmlns="http://www.w3.org/2000/svg"
-                            className="h-10 w-10"
+                            className="h-5 w-5"
                             fill="none"
                             viewBox="0 0 24 24"
                             stroke="currentColor"
@@ -422,31 +428,52 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                             <path
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"
+                                strokeWidth={2.5}
+                                d="M6 18L18 6M6 6l12 12"
                             />
                         </svg>
+                    </button>
+                    <div className="flex gap-3 pr-10 sm:pr-12">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white/20 sm:h-12 sm:w-12">
+                            <svg
+                                xmlns="http://www.w3.org/2000/svg"
+                                className="h-6 w-6 sm:h-7 sm:w-7"
+                                fill="none"
+                                viewBox="0 0 24 24"
+                                stroke="currentColor"
+                            >
+                                <path
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    strokeWidth={2}
+                                    d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"
+                                />
+                            </svg>
+                        </div>
+                        <div className="min-w-0 flex-1">
+                            <h3 className="text-lg font-black leading-tight sm:text-xl">
+                                Convertir Documento
+                            </h3>
+                            <p className="mt-1 text-[11px] font-bold leading-snug opacity-85 sm:text-xs">
+                                Cambia el tipo de comprobante o re-emítelo con
+                                otro cliente. Los pagos se mantienen vinculados.
+                            </p>
+                            <p className="mt-1.5 truncate text-[10px] font-bold opacity-70 sm:text-xs">
+                                Origen: {sourceDocument.document.description}{" "}
+                                {sourceDocument.serial}-{sourceDocument.number}
+                            </p>
+                        </div>
                     </div>
-                    <h3 className="text-2xl font-black">Convertir Documento</h3>
-                    <p className="mt-1 text-sm font-bold opacity-80">
-                        Convierte el comprobante al tipo seleccionado (incluso
-                        el mismo tipo para re-emitir con otro cliente). Los
-                        pagos se mantienen vinculados.
-                    </p>
-                    <p className="mt-2 text-xs font-bold opacity-70">
-                        Origen: {sourceDocument.document.description}{" "}
-                        {sourceDocument.serial}-{sourceDocument.number}
-                    </p>
                 </div>
 
-                <div className="p-8 overflow-y-auto flex-1 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto p-5 custom-scrollbar sm:p-6">
                     {error && (
-                        <div className="mb-6 p-4 rounded-2xl border border-rose-100 bg-rose-50 text-sm font-bold text-rose-600 dark:border-rose-900/20 dark:bg-rose-900/10">
+                        <div className="mb-4 p-3 rounded-xl border border-rose-100 bg-rose-50 text-xs font-bold text-rose-600 dark:border-rose-900/20 dark:bg-rose-900/10 sm:text-sm">
                             {error}
                         </div>
                     )}
                     {successMsg && (
-                        <div className="mb-6 p-4 rounded-2xl border border-emerald-100 bg-emerald-50 text-sm font-bold text-emerald-600 dark:border-emerald-900/20 dark:bg-emerald-900/10">
+                        <div className="mb-4 p-3 rounded-xl border border-emerald-100 bg-emerald-50 text-xs font-bold text-emerald-600 dark:border-emerald-900/20 dark:bg-emerald-900/10 sm:text-sm">
                             {successMsg}
                         </div>
                     )}
@@ -460,7 +487,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                         </div>
                     ) : (
                         <>
-                            <div className="mb-6 rounded-2xl border border-slate-100 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-800/40">
+                            <div className="mb-4 rounded-xl border border-slate-100 bg-slate-50/80 p-3 dark:border-slate-800 dark:bg-slate-800/40">
                                 <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                                     <div>
                                         <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
@@ -495,8 +522,8 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                             </div>
 
                             {isSameTypeConversion && (
-                                <div className="mb-6 rounded-2xl border border-sky-100 bg-sky-50 p-4 dark:border-sky-900/40 dark:bg-sky-950/30">
-                                    <p className="text-sm font-bold text-sky-800 dark:text-sky-200">
+                                <div className="mb-4 rounded-xl border border-sky-100 bg-sky-50 p-3 dark:border-sky-900/40 dark:bg-sky-950/30">
+                                    <p className="text-xs font-bold text-sky-800 dark:text-sky-200 sm:text-sm">
                                         Re-emisión del mismo tipo: el comprobante
                                         actual se anulará y se emitirá uno nuevo
                                         con el cliente seleccionado.
@@ -504,7 +531,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                 </div>
                             )}
 
-                            <div className="flex flex-col gap-3 mb-6">
+                            <div className="mb-4 flex flex-col gap-2">
                                 <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
                                     Tipo destino
                                 </label>
@@ -529,7 +556,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                                             doc.id,
                                                         )
                                                     }
-                                                    className={`rounded-2xl border p-4 text-left transition-all ${
+                                                    className={`rounded-xl border p-3 text-left transition-all ${
                                                         selected
                                                             ? "border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-900/20"
                                                             : "border-slate-100 bg-white hover:border-emerald-200 dark:border-slate-800 dark:bg-slate-900"
@@ -552,7 +579,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                             </div>
 
                             {targetDocumentId && (
-                                <div className="flex flex-col gap-2 mb-6">
+                                <div className="mb-4 flex flex-col gap-2">
                                     <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
                                         Serie
                                     </label>
@@ -561,7 +588,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                         onChange={(e) =>
                                             setTargetSerial(e.target.value)
                                         }
-                                        className="w-full rounded-2xl border border-slate-100 bg-slate-50/50 py-3.5 px-4 text-sm font-bold text-slate-700 outline-none dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-200"
+                                        className="w-full rounded-xl border border-slate-100 bg-slate-50/50 py-2.5 px-3 text-sm font-bold text-slate-700 outline-none dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-200"
                                     >
                                         {(serialsData?.serialsByDocument || []).map(
                                             (s: { id: string; serial: string }) => (
@@ -577,7 +604,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                 </div>
                             )}
 
-                            <div className="flex flex-col gap-3 mb-6">
+                            <div className="mb-2 flex flex-col gap-2">
                                     <div className="flex items-center justify-between">
                                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400">
                                             {isFactura
@@ -608,13 +635,13 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                     </div>
 
                                     <div className="relative">
-                                        <div className="flex overflow-hidden rounded-2xl border border-slate-100 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/50">
+                                        <div className="flex overflow-hidden rounded-xl border border-slate-100 bg-slate-50/50 dark:border-slate-800 dark:bg-slate-800/50">
                                             <input
                                                 type="text"
                                                 placeholder={
                                                     isFactura
-                                                        ? "Ingrese RUC (11 dígitos) o razón social..."
-                                                        : "Buscar por DNI, RUC o Nombre..."
+                                                        ? "RUC (11 dígitos) o razón social..."
+                                                        : "DNI, RUC o nombre..."
                                                 }
                                                 value={clientSearchTerm}
                                                 onChange={(e) => {
@@ -629,7 +656,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                                         runDocumentLookup();
                                                     }
                                                 }}
-                                                className="flex-1 bg-transparent py-3.5 px-4 text-sm font-bold text-slate-700 outline-none dark:text-slate-200"
+                                                className="flex-1 bg-transparent py-2.5 px-3 text-sm font-bold text-slate-700 outline-none dark:text-slate-200"
                                             />
                                             <button
                                                 type="button"
@@ -735,11 +762,11 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                         </>
                     )}
 
-                    <div className="mt-4 flex gap-3">
+                    <div className="mt-3 flex gap-2 sm:gap-3">
                         <button
                             onClick={onClose}
                             disabled={converting}
-                            className="flex-1 h-14 rounded-2xl bg-white border border-slate-100 text-xs font-black uppercase tracking-widest text-slate-500 transition-all hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400"
+                            className="flex-1 h-11 rounded-xl bg-white border border-slate-100 text-[10px] font-black uppercase tracking-widest text-slate-500 transition-all hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-400 sm:h-12 sm:text-xs"
                         >
                             Regresar
                         </button>
@@ -751,7 +778,7 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                 !targetDocumentId ||
                                 !targetSerial
                             }
-                            className="flex-[2] h-14 rounded-2xl bg-emerald-600 text-xs font-black uppercase tracking-widest text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700 disabled:opacity-50 dark:shadow-none"
+                            className="flex-[2] h-11 rounded-xl bg-emerald-600 text-[10px] font-black uppercase tracking-widest text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700 disabled:opacity-50 dark:shadow-none sm:h-12 sm:text-xs"
                         >
                             {converting ? "Procesando..." : "Confirmar Conversión"}
                         </button>
