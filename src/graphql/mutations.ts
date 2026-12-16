@@ -1115,6 +1115,32 @@ export const DISABLE_SUPPORT_TOTP = gql`
     }
 `;
 
+/** Asistente financiero IA (solo ADMIN, solo lectura). */
+export const ASK_ASSISTANT = gql`
+    mutation AskAssistant(
+        $question: String!
+        $scope: String
+        $start: String
+        $end: String
+    ) {
+        askAssistant(
+            question: $question
+            scope: $scope
+            start: $start
+            end: $end
+        ) {
+            success
+            message
+            answer
+            toolsUsed
+            inputTokens
+            outputTokens
+            provider
+            model
+        }
+    }
+`;
+
 // Mutación para actualizar usuario
 export const UPDATE_USER = gql`
     mutation UpdateUser(

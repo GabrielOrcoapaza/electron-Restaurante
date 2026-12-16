@@ -14,6 +14,18 @@ const formatTime = (iso: string) =>
         minute: "2-digit",
     });
 
+// Motivos usuales para el autocomplete (se puede escribir otro).
+const COMMON_REASONS = [
+    "Revisión de cierre de caja",
+    "Corrección de documento emitido",
+    "Ajuste de inventario",
+    "Revisión de reporte de ventas",
+    "Corrección de pago o método de pago",
+    "Configuración de impresora",
+    "Atención de incidencia del cliente",
+    "Carga o migración de datos",
+];
+
 /**
  * Control de escritura para cuentas de soporte.
  * Sin elevación la cuenta es de solo lectura; con elevación (motivo + ticket)
@@ -162,14 +174,23 @@ const SupportElevationControl: React.FC = () => {
                         <label className="mt-4 mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-500">
                             Motivo
                         </label>
-                        <textarea
+                        <input
+                            type="text"
+                            list="support-elevation-reasons"
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
-                            rows={3}
                             placeholder="¿Qué vas a revisar o modificar?"
                             autoFocus
                             className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-900 outline-none focus:border-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
                         />
+                        <datalist id="support-elevation-reasons">
+                            {COMMON_REASONS.map((commonReason) => (
+                                <option key={commonReason} value={commonReason} />
+                            ))}
+                        </datalist>
+                        <p className="mt-1 text-[10px] text-slate-400">
+                            Elige un motivo usual o escribe el tuyo.
+                        </p>
 
                         <label className="mt-4 mb-1 block text-xs font-semibold uppercase tracking-widest text-slate-500">
                             Ticket / referencia (opcional)

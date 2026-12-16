@@ -866,6 +866,23 @@ export const GET_BRANCH_BY_ID = gql`
     }
 `;
 
+// Asistente IA: configuración de la empresa en contexto (sin claves).
+export const GET_ASSISTANT_STATUS = gql`
+    query GetAssistantStatus {
+        assistantStatus {
+            provider
+            model
+            isEnabled
+            hasApiKey
+            monthlyBudgetUsd
+            monthlyTokenLimit
+            tokensUsedMonth
+            tokensRemaining
+            tokensRemainingPercent
+        }
+    }
+`;
+
 // Soporte: permisos efectivos y elevación vigente de la cuenta actual.
 export const GET_SUPPORT_PERMISSIONS = gql`
     query GetSupportPermissions {

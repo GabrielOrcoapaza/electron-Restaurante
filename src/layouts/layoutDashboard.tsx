@@ -58,6 +58,7 @@ import BranchSettings from "../modules/branch/BranchSettings";
 import CompanyDashboard from "../modules/dashboard/CompanyDashboard";
 import SupportElevationControl from "../modules/support/SupportElevationControl";
 import SupportMfaControl from "../modules/support/SupportMfaControl";
+import AssistantChat from "../modules/assistant/AssistantChat";
 import { GET_MY_UNREAD_MESSAGES } from "../graphql/queries";
 import {
     MARK_MESSAGE_READ,
@@ -1787,6 +1788,9 @@ const LayoutDashboardContent: React.FC = () => {
                         </div>
                     </div>
                 </header>
+
+                {/* Asistente financiero IA (solo ADMIN con assistant.use) */}
+                <AssistantChat />
 
                 {/* Contenido */}
                 <main
