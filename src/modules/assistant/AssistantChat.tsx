@@ -6,6 +6,12 @@ import { useAuth } from "../../hooks/useAuth";
 import { useUserPermissions } from "../../hooks/useUserPermissions";
 import { useToast } from "../../context/ToastContext";
 import Markdown from "../../components/Markdown";
+import { useResponsive } from "../../hooks/useResponsive";
+
+export type AssistantChatProps = {
+    /** `header`: botón en la barra superior del dashboard (no flotante). */
+    triggerMode?: "floating" | "header";
+};
 
 interface ChatMessage {
     id: string;
@@ -33,10 +39,13 @@ const SUGGESTIONS = [
  * Solo se muestra a quien tenga el permiso `assistant.use` (ADMIN).
  * No guarda claves: la configuración vive en el servidor.
  */
-const AssistantChat: React.FC = () => {
+const AssistantChat: React.FC<AssistantChatProps> = ({
+    triggerMode = "floating",
+}) => {
     const { companyData, user } = useAuth();
     const { hasPermission } = useUserPermissions();
     const { showToast } = useToast();
+    const { isPosTouchScreen, isMobile } = useResponsive();
 
     const [open, setOpen] = useState(false);
     const [question, setQuestion] = useState("");
@@ -130,9 +139,13 @@ const AssistantChat: React.FC = () => {
         }
     };
 
+    const headerTriggerClass = `flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-900 shadow-sm transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-white dark:hover:bg-slate-700 ${
+        isPosTouchScreen ? "h-11" : "h-12"
+    } ${isMobile ? "px-3 text-xs" : "px-4"}`;
+
     return (
         <>
-            {!open && (
+            {!open && triggerMode === "floating" && (
                 <button
                     type="button"
                     onClick={() => setOpen(true)}
@@ -140,6 +153,17 @@ const AssistantChat: React.FC = () => {
                     className="fixed bottom-6 right-6 z-40 flex items-center gap-2 rounded-full bg-slate-900 px-5 py-3 text-sm font-semibold text-white shadow-xl transition hover:bg-slate-800 dark:bg-white dark:text-slate-900 dark:hover:bg-slate-200"
                 >
                     ✨ Asistente IA
+                </button>
+            )}
+            {!open && triggerMode === "header" && (
+                <button
+                    type="button"
+                    onClick={() => setOpen(true)}
+                    title="Asistente financiero IA"
+                    className={headerTriggerClass}
+                >
+                    <span aria-hidden>✨</span>
+                    {isMobile ? "IA" : "Asistente IA"}
                 </button>
             )}
 

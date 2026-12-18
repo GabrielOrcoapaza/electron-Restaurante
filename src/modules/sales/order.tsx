@@ -301,7 +301,13 @@ const Order: React.FC<OrderProps> = ({
         logout,
     } = useAuth();
     const { hasPermission } = useUserPermissions();
-    const { breakpoint, width: viewportWidth, isPosTouchScreen, isStackedLayout } = useResponsive();
+    const {
+        breakpoint,
+        width: viewportWidth,
+        isPosTouchScreen,
+        isStackedLayout,
+        isCompactUi,
+    } = useResponsive();
     const { sendMessage, disconnect } = useWebSocket();
     const { showToast } = useToast();
     const navigate = useNavigate();
@@ -2467,7 +2473,7 @@ const Order: React.FC<OrderProps> = ({
                 <div className="flex h-full w-full flex-col overflow-hidden bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
                     {/* Header */}
                     <div
-                        className={`flex ${isXs ? "flex-col items-start gap-4" : "items-center justify-between gap-4"} border-b border-slate-200 bg-white ${isXs ? "px-4 py-3" : "px-6 py-4"} text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100`}
+                        className={`flex ${isXs ? "flex-col items-start gap-4" : `items-center justify-between gap-4${isCompactUi ? " flex-wrap" : ""}`} border-b border-slate-200 bg-white ${isXs ? "px-4 py-3" : "px-6 py-4"} text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100`}
                     >
                         <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                             <div
@@ -2493,7 +2499,7 @@ const Order: React.FC<OrderProps> = ({
                             </div>
                         </div>
                         <div
-                            className={`flex items-center gap-3 ${isXs ? "w-full justify-between" : ""}`}
+                            className={`flex flex-wrap items-center gap-3 ${isXs ? "w-full justify-between" : "justify-end"}`}
                         >
                             <button
                                 type="button"

@@ -1373,7 +1373,8 @@ const LayoutDashboardContent: React.FC = () => {
                     <SupportElevationControl />
 
                     {/* Sección Derecha: Internet Status, Dark Mode, Usuario + Notificaciones */}
-                    <div className="flex shrink-0 items-center gap-3">
+                    <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
+                        <AssistantChat triggerMode="header" />
                         {/* Internet Status */}
                         <div
                             className="relative"
@@ -1788,9 +1789,6 @@ const LayoutDashboardContent: React.FC = () => {
                         </div>
                     </div>
                 </header>
-
-                {/* Asistente financiero IA (solo ADMIN con assistant.use) */}
-                <AssistantChat />
 
                 {/* Contenido */}
                 <main

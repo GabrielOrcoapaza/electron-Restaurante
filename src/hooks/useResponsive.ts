@@ -30,8 +30,8 @@ interface UseResponsiveReturn {
  * - xl: 1280px - 1535px (desktop medio)
  * - 2xl: >= 1536px (desktop grande)
  *
- * Pantallas POS 4:3 (ej. NCR 15" 1024×768): isPosTouchScreen activa layout
- * apilado (1 columna) y UI compacta aunque el ancho caiga en lg.
+ * Pantallas POS 4:3 (1024×768 nativo o escalado ~683×512 CSS): isPosTouchScreen
+ * activa layout apilado y UI compacta.
  */
 export const useResponsive = (): UseResponsiveReturn => {
   const [dimensions, setDimensions] = useState({
@@ -78,12 +78,27 @@ export const useResponsive = (): UseResponsiveReturn => {
     ? dimensions.width / dimensions.height
     : 16 / 9;
 
-  /** NCR y similares: ~1024×768, proporción 4:3, poco alto útil. */
-  const isPosTouchScreen =
+  /** Viewport CSS sin escala OS (1024×768 al 100%). */
+  const isClassicPosCssViewport =
     dimensions.width >= 1000 &&
     dimensions.width <= 1400 &&
     dimensions.height <= 820 &&
     aspectRatio <= 1.45;
+
+  /**
+   * Panel 1024×768 con escala Windows (125–150%): viewport ~819×614 o ~683×512 CSS.
+   * DevTools: dispositivo 1024×768 con DPR 1.5, o escribir 683×512.
+   */
+  const isScaledPosCssViewport =
+    dimensions.width >= 640 &&
+    dimensions.width <= 920 &&
+    dimensions.height >= 470 &&
+    dimensions.height <= 650 &&
+    aspectRatio >= 1.25 &&
+    aspectRatio <= 1.42;
+
+  const isPosTouchScreen =
+    isClassicPosCssViewport || isScaledPosCssViewport;
 
   const isStackedLayout = dimensions.width < 1024 || isPosTouchScreen;
   const isCompactUi = dimensions.width < 1024 || isPosTouchScreen;
