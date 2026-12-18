@@ -341,6 +341,8 @@ const Order: React.FC<OrderProps> = ({
     /** Teclado virtual: compacto en móvil/tablet (&lt; 1024); más denso en pantallas muy estrechas */
     const keyboardCompact = viewportWidth < 1024 || isPosTouchScreen;
     const keyboardTight = viewportWidth < 480;
+    /** POS 4:3 (1024×768 + escala Windows): ancho CSS &lt; 768 pero sí debe ver el botón del header */
+    const showVirtualKeyboardButton = !isMobile || isPosTouchScreen;
 
     const gridMinCol = isXs
         ? "100px"
@@ -2515,7 +2517,7 @@ const Order: React.FC<OrderProps> = ({
                                     Caja
                                 </button>
                             )}
-                            {!isMobile && (
+                            {showVirtualKeyboardButton && (
                                 <button
                                     type="button"
                                     onClick={() => {
@@ -2526,7 +2528,7 @@ const Order: React.FC<OrderProps> = ({
                                             50,
                                         );
                                     }}
-                                    className="flex items-center gap-2 rounded-xl bg-violet-50 px-4 py-2.5 text-sm font-bold text-violet-700 transition-all hover:bg-violet-100 dark:bg-violet-900/20 dark:text-violet-400 dark:hover:bg-violet-900/30"
+                                    className="flex shrink-0 items-center gap-2 rounded-xl bg-violet-50 px-4 py-2.5 text-sm font-bold text-violet-700 transition-all hover:bg-violet-100 dark:bg-violet-900/20 dark:text-violet-400 dark:hover:bg-violet-900/30"
                                     title="Mostrar teclado en pantalla"
                                 >
                                     <span>⌨️</span>

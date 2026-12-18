@@ -1282,7 +1282,7 @@ const LayoutDashboardContent: React.FC = () => {
             >
                 {/* Header Principal: título | sucursal centrada | empleado + notificaciones */}
                 <header
-                    className="relative z-30 flex items-center justify-between border-b border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-950"
+                    className="flex items-center justify-between border-b border-slate-100 bg-white dark:border-slate-800 dark:bg-slate-950"
                     style={{
                         gap: isMobile ? "0.75rem" : isCompactPos ? "0.5rem" : "1.5rem",
                         padding: isCompactPos
@@ -1794,7 +1794,7 @@ const LayoutDashboardContent: React.FC = () => {
 
                 {/* Contenido */}
                 <main
-                    className={`relative z-10 flex flex-1 flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100 ${
+                    className={`flex flex-1 flex-col overflow-hidden bg-slate-50 text-slate-900 dark:bg-slate-900 dark:text-slate-100 ${
                         currentView === "cash" ||
                         currentView === "delivery"
                             ? "p-0 overflow-hidden"

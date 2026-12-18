@@ -184,7 +184,8 @@ const CashPay: React.FC<CashPayProps> = ({
     const { sendMessage, subscribe } = useWebSocket();
     const apolloClient = useApolloClient();
     const { showToast } = useToast();
-    const { breakpoint, isStackedLayout } = useResponsive();
+    const { breakpoint, isStackedLayout, width: viewportWidth } =
+        useResponsive();
 
     useTableSessionLock({
         tableId: table?.id,
@@ -198,6 +199,8 @@ const CashPay: React.FC<CashPayProps> = ({
 
     const isXs = breakpoint === "xs";
     const isNarrow = isStackedLayout;
+    /** Barra de acciones: en laptops/POS el ancho útil es menor que el breakpoint global. */
+    const isToolbarNarrow = isStackedLayout || viewportWidth < 1400;
     const isElectron = isElectronRenderer();
 
     const cashModalOverlayClass =
@@ -2988,12 +2991,14 @@ const CashPay: React.FC<CashPayProps> = ({
                 className="border-b border-slate-200 bg-white/95 text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-100"
                 style={{
                     flexShrink: 0,
-                    padding: isNarrow ? "0.5rem" : "0.65rem 1rem",
+                    padding: isToolbarNarrow ? "0.5rem" : "0.65rem 1rem",
                     display: "flex",
-                    flexDirection: isNarrow ? "column" : "row",
+                    flexDirection: isToolbarNarrow ? "column" : "row",
                     justifyContent: "space-between",
-                    alignItems: isNarrow ? "stretch" : "center",
-                    gap: isNarrow ? "0.75rem" : "1rem",
+                    alignItems: isToolbarNarrow ? "stretch" : "center",
+                    gap: isToolbarNarrow ? "0.75rem" : "1rem",
+                    minWidth: 0,
+                    overflow: "hidden",
                 }}
             >
                 <div
@@ -3054,26 +3059,36 @@ const CashPay: React.FC<CashPayProps> = ({
                 </div>
                 <div
                     style={{
-                        display: isNarrow ? "grid" : "flex",
-                        gridTemplateColumns: isXs
-                            ? "repeat(2, 1fr)"
-                            : isNarrow
-                              ? "repeat(3, 1fr)"
-                              : "none",
-                        gap: isNarrow ? "0.4rem" : "0.5rem",
+                        display: isToolbarNarrow ? "grid" : "flex",
+                        gridTemplateColumns: isToolbarNarrow
+                            ? isXs
+                                ? "repeat(2, minmax(0, 1fr))"
+                                : "repeat(3, minmax(0, 1fr))"
+                            : undefined,
+                        gap: isToolbarNarrow ? "0.4rem" : "0.5rem",
+                        flexWrap: isToolbarNarrow ? undefined : "wrap",
+                        justifyContent: isToolbarNarrow
+                            ? undefined
+                            : "flex-end",
+                        minWidth: 0,
+                        width: isToolbarNarrow ? "100%" : "auto",
+                        maxWidth: "100%",
                     }}
                 >
                     <button
                         onClick={() => setShowChangeTableModal(true)}
                         className="rounded-lg border border-sky-200 bg-sky-50 text-sky-700 transition-colors hover:bg-sky-100 dark:border-sky-700 dark:bg-sky-900/30 dark:text-sky-300 dark:hover:bg-sky-900/45"
                         style={{
-                            padding: isNarrow
+                            padding: isToolbarNarrow
                                 ? "0.5rem 0.35rem"
                                 : "0.45rem 0.6rem",
-                            fontSize: isNarrow ? "0.65rem" : "0.7rem",
+                            fontSize: isToolbarNarrow ? "0.65rem" : "0.7rem",
                             borderRadius: "6px",
                             cursor: "pointer",
-                            width: isNarrow ? "auto" : "150px",
+                            boxSizing: "border-box",
+                            width: isToolbarNarrow ? "100%" : "150px",
+                            flex: isToolbarNarrow ? undefined : "0 1 150px",
+                            minHeight: isToolbarNarrow ? "2.85rem" : undefined,
                             fontWeight: 600,
                             display: "flex",
                             flexDirection: "column",
@@ -3090,13 +3105,16 @@ const CashPay: React.FC<CashPayProps> = ({
                         onClick={() => setShowTransferPlatesModal(true)}
                         className="rounded-lg border border-slate-300 bg-slate-100 text-slate-700 transition-colors hover:bg-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                         style={{
-                            padding: isNarrow
+                            padding: isToolbarNarrow
                                 ? "0.5rem 0.35rem"
                                 : "0.45rem 0.6rem",
-                            fontSize: isNarrow ? "0.65rem" : "0.7rem",
+                            fontSize: isToolbarNarrow ? "0.65rem" : "0.7rem",
                             borderRadius: "6px",
                             cursor: "pointer",
-                            width: isNarrow ? "auto" : "150px",
+                            boxSizing: "border-box",
+                            width: isToolbarNarrow ? "100%" : "150px",
+                            flex: isToolbarNarrow ? undefined : "0 1 150px",
+                            minHeight: isToolbarNarrow ? "2.85rem" : undefined,
                             fontWeight: 600,
                             display: "flex",
                             flexDirection: "column",
@@ -3113,14 +3131,23 @@ const CashPay: React.FC<CashPayProps> = ({
                         onClick={() => setShowChangeUserModal(true)}
                         className="rounded-lg border border-orange-200 bg-orange-50 text-orange-700 transition-colors hover:bg-orange-100 dark:border-orange-700 dark:bg-orange-900/30 dark:text-orange-300 dark:hover:bg-orange-900/45"
                         style={{
-                            padding: isNarrow
-                                ? "0.6rem 0.4rem"
+                            padding: isToolbarNarrow
+                                ? "0.5rem 0.35rem"
                                 : "0.4rem 0.8rem",
-                            fontSize: isNarrow ? "0.7rem" : "0.75rem",
+                            fontSize: isToolbarNarrow ? "0.65rem" : "0.75rem",
                             borderRadius: "6px",
                             cursor: "pointer",
-                            width: isNarrow ? "auto" : "150px",
+                            boxSizing: "border-box",
+                            width: isToolbarNarrow ? "100%" : "150px",
+                            flex: isToolbarNarrow ? undefined : "0 1 150px",
+                            minHeight: isToolbarNarrow ? "2.85rem" : undefined,
                             fontWeight: 600,
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            lineHeight: 1.15,
+                            textAlign: "center",
                         }}
                     >
                         Mozo
@@ -3133,13 +3160,18 @@ const CashPay: React.FC<CashPayProps> = ({
                             title="Ir a editar la orden de esta mesa"
                             className="rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 transition-colors hover:bg-indigo-100 disabled:cursor-not-allowed dark:border-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/45"
                             style={{
-                                padding: isNarrow
+                                padding: isToolbarNarrow
                                     ? "0.5rem 0.35rem"
                                     : "0.45rem 0.6rem",
-                                fontSize: isNarrow ? "0.65rem" : "0.7rem",
+                                fontSize: isToolbarNarrow ? "0.65rem" : "0.7rem",
                                 borderRadius: "6px",
                                 cursor: "pointer",
-                                width: isNarrow ? "auto" : "150px",
+                                boxSizing: "border-box",
+                                width: isToolbarNarrow ? "100%" : "150px",
+                                flex: isToolbarNarrow ? undefined : "0 1 150px",
+                                minHeight: isToolbarNarrow
+                                    ? "2.85rem"
+                                    : undefined,
                                 fontWeight: 600,
                                 display: "flex",
                                 flexDirection: "column",
@@ -3163,14 +3195,23 @@ const CashPay: React.FC<CashPayProps> = ({
                         }
                         className="rounded-lg border border-amber-200 bg-amber-50 text-amber-700 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/45"
                         style={{
-                            padding: isNarrow
-                                ? "0.6rem 0.4rem"
+                            padding: isToolbarNarrow
+                                ? "0.5rem 0.35rem"
                                 : "0.4rem 0.8rem",
-                            fontSize: isNarrow ? "0.7rem" : "0.75rem",
+                            fontSize: isToolbarNarrow ? "0.65rem" : "0.75rem",
                             borderRadius: "6px",
                             cursor: "pointer",
-                            width: isNarrow ? "auto" : "150px",
+                            boxSizing: "border-box",
+                            width: isToolbarNarrow ? "100%" : "150px",
+                            flex: isToolbarNarrow ? undefined : "0 1 150px",
+                            minHeight: isToolbarNarrow ? "2.85rem" : undefined,
                             fontWeight: 600,
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            lineHeight: 1.15,
+                            textAlign: "center",
                             opacity:
                                 !operation ||
                                 operation.status === "COMPLETED" ||
@@ -3198,25 +3239,36 @@ const CashPay: React.FC<CashPayProps> = ({
                                     : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-300 dark:hover:bg-amber-900/45"
                             }`}
                             style={{
-                                padding: isNarrow
-                                    ? "0.6rem 0.4rem"
+                                padding: isToolbarNarrow
+                                    ? "0.5rem 0.35rem"
                                     : "0.4rem 0.8rem",
-                                fontSize: isNarrow ? "0.7rem" : "0.75rem",
+                                fontSize: isToolbarNarrow ? "0.65rem" : "0.75rem",
                                 borderRadius: "6px",
                                 cursor: "pointer",
-                                width: isNarrow ? "auto" : "150px",
+                                boxSizing: "border-box",
+                                width: isToolbarNarrow ? "100%" : "150px",
+                                flex: isToolbarNarrow ? undefined : "0 1 150px",
+                                minHeight: isToolbarNarrow
+                                    ? "2.85rem"
+                                    : undefined,
                                 fontWeight: 700,
+                                display: "flex",
+                                flexDirection: "column",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                lineHeight: 1.15,
+                                textAlign: "center",
                             }}
                         >
-                            Propina
+                            <span>Propina</span>
                             {tipTotal > 0.001 && (
                                 <span
                                     style={{
-                                        display: "block",
                                         fontSize: "0.62rem",
                                         fontWeight: 800,
-                                        marginTop: "0.1rem",
+                                        marginTop: "0.08rem",
                                         opacity: 0.95,
+                                        lineHeight: 1.1,
                                     }}
                                 >
                                     {currencyFormatter.format(tipTotal)}

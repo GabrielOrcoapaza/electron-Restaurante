@@ -2,7 +2,7 @@
     position: fixed;
     inset: 0;
     pointer-events: none;
-    z-index: 11;
+    z-index: 1;
     overflow: hidden;
 }
 
@@ -28,30 +28,8 @@
     }
 }
 
-.christmas-corner-tree {
-    position: fixed;
-    bottom: 16px;
-    left: 16px;
-    z-index: 10;
-    pointer-events: none;
-    font-size: 2rem;
-    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.25));
-    animation: christmas-tree-sway 4s ease-in-out infinite;
-}
-
-@keyframes christmas-tree-sway {
-    0%,
-    100% {
-        transform: rotate(-3deg);
-    }
-    50% {
-        transform: rotate(3deg);
-    }
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .christmas-snowflake,
-    .christmas-corner-tree {
+    .christmas-snowflake {
         animation: none;
     }
 }

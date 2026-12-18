@@ -58,9 +58,6 @@ const ChristmasDecorations = () => {
                     </span>
                 ))}
             </div>
-            <div className="christmas-corner-tree" aria-hidden="true">
-                🎄
-            </div>
         </>
     );
 };
