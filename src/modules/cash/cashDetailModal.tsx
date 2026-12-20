@@ -97,6 +97,10 @@ const resolveMovementAmount = (mov: PaymentMovement): number => {
     return Number.isFinite(amount) ? amount : 0;
 };
 
+/** Pago anulado: se lista como referencia, pero no suma en la distribución. */
+const isCancelledMovement = (mov: PaymentMovement): boolean =>
+    (mov.status ?? "").toUpperCase() === "CANCELLED";
+
 const isIncomeMovement = (mov: PaymentMovement): boolean => {
     const type = (
         mov.transactionType ??
@@ -111,7 +115,7 @@ const buildUsedPaymentMethodTotals = (payments: PaymentMovement[]) => {
     const totals = new Map<string, number>();
 
     for (const mov of payments) {
-        if (!isIncomeMovement(mov)) continue;
+        if (!isIncomeMovement(mov) || isCancelledMovement(mov)) continue;
 
         const method = resolveMovementPaymentMethod(mov);
         const amount = resolveMovementAmount(mov);
@@ -182,6 +186,10 @@ const CashDetailModal: React.FC<CashDetailModalProps> = ({
         data?.paymentsByClosure ?? data?.payments_by_closure ?? [];
     const methodTotals = useMemo(
         () => buildUsedPaymentMethodTotals(payments),
+        [payments],
+    );
+    const cancelledCount = useMemo(
+        () => payments.filter(isCancelledMovement).length,
         [payments],
     );
 
@@ -347,9 +355,14 @@ const CashDetailModal: React.FC<CashDetailModalProps> = ({
                                     <div className="flex flex-col gap-3">
                                         <div className="flex flex-col">
                                             <span className="text-2xl font-black text-indigo-700 dark:text-indigo-300">
-                                                {payments.length}
+                                                {payments.length - cancelledCount}
                                             </span>
                                             <span className="text-[10px] font-bold uppercase text-indigo-500/70">Movimientos Registrados</span>
+                                            {cancelledCount > 0 && (
+                                                <span className="text-[10px] font-medium text-slate-400">
+                                                    +{cancelledCount} anulado{cancelledCount === 1 ? "" : "s"}
+                                                </span>
+                                            )}
                                         </div>
                                         <div className="flex gap-2">
                                             {onReprint && (
@@ -415,7 +428,7 @@ const CashDetailModal: React.FC<CashDetailModalProps> = ({
                                                 </thead>
                                                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800/50">
                                                     {payments.map((mov) => (
-                                                        <tr key={mov.id} className="transition-colors hover:bg-slate-50/30 dark:hover:bg-slate-800/20">
+                                                        <tr key={mov.id} className={`transition-colors hover:bg-slate-50/30 dark:hover:bg-slate-800/20 ${isCancelledMovement(mov) ? "opacity-50" : ""}`}>
                                                             <td className="whitespace-nowrap px-6 py-4 font-medium text-slate-600 dark:text-slate-400">
                                                                 {mov.paymentDate || mov.payment_date ? formatDate(mov.paymentDate || mov.payment_date!) : "—"}
                                                             </td>
@@ -428,6 +441,11 @@ const CashDetailModal: React.FC<CashDetailModalProps> = ({
                                                                     <div className={`h-1 w-1 rounded-full ${isIncomeMovement(mov) ? 'bg-emerald-500' : 'bg-rose-500'}`} />
                                                                     {getTransactionTypeLabel(mov.transactionType || mov.transaction_type || "")}
                                                                 </span>
+                                                                {isCancelledMovement(mov) && (
+                                                                    <span className="ml-1 inline-flex rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wider text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                                        Anulado
+                                                                    </span>
+                                                                )}
                                                             </td>
                                                             <td className="px-6 py-4 text-center">
                                                                 <span className="font-bold text-slate-700 dark:text-slate-200">
@@ -435,7 +453,7 @@ const CashDetailModal: React.FC<CashDetailModalProps> = ({
                                                                 </span>
                                                             </td>
                                                             <td className="px-6 py-4 text-right">
-                                                                <span className={`text-sm font-black ${isIncomeMovement(mov) ? 'text-slate-800 dark:text-slate-100' : 'text-rose-600'}`}>
+                                                                <span className={`text-sm font-black ${isIncomeMovement(mov) ? 'text-slate-800 dark:text-slate-100' : 'text-rose-600'} ${isCancelledMovement(mov) ? 'line-through' : ''}`}>
                                                                     {currencyFormatter.format(resolveMovementAmount(mov))}
                                                                 </span>
                                                             </td>
