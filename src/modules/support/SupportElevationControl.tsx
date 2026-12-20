@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery } from "@apollo/client";
 import {
     END_SUPPORT_ELEVATION,
@@ -7,12 +8,15 @@ import {
 import { GET_SUPPORT_PERMISSIONS } from "../../graphql/queries";
 import { useAuth } from "../../hooks/useAuth";
 import { useToast } from "../../context/ToastContext";
+import { onSupportWriteBlocked } from "../../utils/supportWriteBlocked";
 
 const formatTime = (iso: string) =>
     new Date(iso).toLocaleTimeString([], {
         hour: "2-digit",
         minute: "2-digit",
     });
+
+const BLOCKED_NOTICE_MS = 15000;
 
 // Motivos usuales para el autocomplete (se puede escribir otro).
 const COMMON_REASONS = [
@@ -40,11 +44,31 @@ const SupportElevationControl: React.FC = () => {
     const [ticket, setTicket] = useState("");
     const [minutes, setMinutes] = useState(30);
     const [now, setNow] = useState(() => Date.now());
+    // Momento del último cambio rechazado; null = sin aviso en pantalla.
+    const [blockedAt, setBlockedAt] = useState<number | null>(null);
 
     useEffect(() => {
         const timer = window.setInterval(() => setNow(Date.now()), 30000);
         return () => window.clearInterval(timer);
     }, []);
+
+    useEffect(
+        () =>
+            onSupportWriteBlocked(() => {
+                setNow(Date.now());
+                setBlockedAt(Date.now());
+            }),
+        [],
+    );
+
+    useEffect(() => {
+        if (blockedAt === null) return;
+        const timer = window.setTimeout(
+            () => setBlockedAt(null),
+            BLOCKED_NOTICE_MS,
+        );
+        return () => window.clearTimeout(timer);
+    }, [blockedAt]);
 
     const { data } = useQuery(GET_SUPPORT_PERMISSIONS, {
         skip: !user?.isSupport,
@@ -91,6 +115,7 @@ const SupportElevationControl: React.FC = () => {
             }
             showToast(res.message || "Escritura habilitada", "success");
             setOpen(false);
+            setBlockedAt(null);
             setReason("");
             setTicket("");
         } catch (err: any) {
@@ -158,8 +183,45 @@ const SupportElevationControl: React.FC = () => {
                 </button>
             )}
 
-            {open && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+            {/* En un portal: debe verse por encima de la ventana que se estaba guardando. */}
+            {blockedAt !== null &&
+                !open &&
+                createPortal(
+                    <div
+                        role="alert"
+                        className="fixed left-1/2 top-6 z-[99999] flex w-[calc(100%-2rem)] max-w-xl -translate-x-1/2 items-start gap-3 rounded-2xl border-2 border-red-700 bg-red-600 p-4 text-white shadow-2xl"
+                    >
+                        <span className="text-2xl leading-none">🔒</span>
+                        <div className="flex-1">
+                            <p className="text-base font-bold">
+                                No se guardó: modo escritura desactivado
+                            </p>
+                            <p className="mt-1 text-sm">
+                                Tu cuenta de soporte está en solo lectura.
+                                Habilita la escritura y vuelve a guardar.
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() => setOpen(true)}
+                                className="mt-3 rounded-lg bg-white px-4 py-2 text-sm font-bold text-red-700 transition hover:bg-red-50"
+                            >
+                                Habilitar escritura
+                            </button>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setBlockedAt(null)}
+                            aria-label="Cerrar aviso"
+                            className="px-1 text-2xl leading-none opacity-80 transition hover:opacity-100"
+                        >
+                            ×
+                        </button>
+                    </div>,
+                    document.body,
+                )}
+
+            {open && createPortal(
+                <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/50 p-4">
                     <form
                         onSubmit={handleSubmit}
                         className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl dark:bg-slate-900"
@@ -236,7 +298,8 @@ const SupportElevationControl: React.FC = () => {
                             </button>
                         </div>
                     </form>
-                </div>
+                </div>,
+                document.body,
             )}
         </>
     );

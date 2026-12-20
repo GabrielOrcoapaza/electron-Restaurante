@@ -20,6 +20,10 @@ import {
     refreshAccessToken,
     isGraphqlAuthError,
 } from "../utils/tokenRefresh";
+import {
+    isSupportWriteBlockedError,
+    notifySupportWriteBlocked,
+} from "../utils/supportWriteBlocked";
 
 const graphqlUrl = import.meta.env.VITE_GRAPHQL_URL;
 const wsUrl = import.meta.env.VITE_WS_URL;
@@ -43,6 +47,11 @@ const errorLink = onError(
                     operation: operation?.operationName,
                     code: extensions?.code,
                 });
+
+                if (isSupportWriteBlockedError(message)) {
+                    notifySupportWriteBlocked();
+                    continue;
+                }
 
                 const isAuthError = isGraphqlAuthError(
                     message,
