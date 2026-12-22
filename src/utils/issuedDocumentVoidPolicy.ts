@@ -1,4 +1,5 @@
 import { formatLocalDateYYYYMMDD } from "./localDateTime";
+import { normalizeSunatDocCode } from "./sunatDocumentCodes";
 
 /** Días hacia atrás (incluye hoy) permitidos para anular o convertir. */
 const VOID_CONVERT_DAYS_BY_CODE: Record<string, number> = {
@@ -7,7 +8,8 @@ const VOID_CONVERT_DAYS_BY_CODE: Record<string, number> = {
 };
 
 export function getVoidConvertMaxDays(documentCode: string): number | null {
-    return VOID_CONVERT_DAYS_BY_CODE[documentCode] ?? null;
+    // GraphQL envía el código como enum ("A_01"); sin normalizar, el plazo nunca se aplicaba.
+    return VOID_CONVERT_DAYS_BY_CODE[normalizeSunatDocCode(documentCode)] ?? null;
 }
 
 function parseLocalDateOnly(dateYYYYMMDD: string): Date {
@@ -55,10 +57,11 @@ export function getVoidConvertBlockedMessage(
 
     const minAllowed = getVoidConvertMinAllowedDate(documentCode, referenceDate)!;
     const today = startOfLocalDay(referenceDate);
+    const code = normalizeSunatDocCode(documentCode);
     const docLabel =
-        documentCode === "01"
+        code === "01"
             ? "factura"
-            : documentCode === "03"
+            : code === "03"
               ? "boleta"
               : "comprobante";
 

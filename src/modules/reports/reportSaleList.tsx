@@ -482,6 +482,15 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
         branchDocuments.some((d) => d.isActive) &&
         canVoidOrConvertDocument(doc);
 
+    /** El backend rechaza anular ventas que ya están en un cierre de caja. */
+    const isInCashClosure = (doc: IssuedDocument): boolean =>
+        (doc.payments ?? []).some(
+            (p) =>
+                p.isActive !== false &&
+                p.status !== "CANCELLED" &&
+                Boolean(p.cashClosure?.id),
+        );
+
     const canReactivateTable = (doc: IssuedDocument): boolean => {
         const isRestaurant =
             (doc.operation?.serviceType || "").toUpperCase() === "RESTAURANT";
@@ -1397,6 +1406,7 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
 
                                         {canVoidInSalesReport &&
                                             isActionableDocument(doc) &&
+                                            !isInCashClosure(doc) &&
                                             (getVoidConvertMaxDays(
                                                 doc.document.code,
                                             ) === null ||
