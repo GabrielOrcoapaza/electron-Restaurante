@@ -348,6 +348,83 @@ export const UPDATE_TABLE = gql`
     }
 `;
 
+export const CONFIRM_TABLE_RESERVATION = gql`
+    mutation ConfirmTableReservation(
+        $branchId: ID!
+        $tableId: ID!
+        $userId: ID!
+        $scheduledAt: String!
+        $guestName: String!
+        $guestPhone: String
+        $guestCount: Int
+        $notes: String
+        $depositAmount: Decimal
+    ) {
+        confirmTableReservation(
+            branchId: $branchId
+            tableId: $tableId
+            userId: $userId
+            scheduledAt: $scheduledAt
+            guestName: $guestName
+            guestPhone: $guestPhone
+            guestCount: $guestCount
+            notes: $notes
+            depositAmount: $depositAmount
+        ) {
+            success
+            message
+            reservation {
+                id
+                guestName
+                scheduledAt
+                depositAmount
+            }
+        }
+    }
+`;
+
+export const CANCEL_TABLE_RESERVATION = gql`
+    mutation CancelTableReservation(
+        $branchId: ID!
+        $reservationId: ID!
+        $userId: ID!
+        $reason: String
+    ) {
+        cancelTableReservation(
+            branchId: $branchId
+            reservationId: $reservationId
+            userId: $userId
+            reason: $reason
+        ) {
+            success
+            message
+        }
+    }
+`;
+
+export const SEAT_TABLE_RESERVATION = gql`
+    mutation SeatTableReservation(
+        $branchId: ID!
+        $reservationId: ID!
+        $userId: ID!
+    ) {
+        seatTableReservation(
+            branchId: $branchId
+            reservationId: $reservationId
+            userId: $userId
+        ) {
+            success
+            message
+            operation {
+                id
+            }
+            reservation {
+                id
+            }
+        }
+    }
+`;
+
 // Mutación para actualizar el estado de una mesa
 export const UPDATE_TABLE_STATUS = gql`
     mutation UpdateTableStatus($tableId: ID!, $status: String!, $userId: ID) {

@@ -34,6 +34,10 @@ import {
 } from "../../components/RestrictedTableAccessModal";
 import { CashOpeningRequiredModal } from "../../components/CashOpeningRequiredModal";
 import { useCashOpeningGate } from "../../hooks/useCashOpeningGate";
+import {
+    ConfirmReservationModal,
+    ReservedTableModal,
+} from "./TableReservationModals";
 
 const FLOOR_ORDER_START_STORAGE_PREFIX = "appsuma:floorOrderStart:v1";
 
@@ -46,24 +50,52 @@ type FloorTableAccessResult = {
 type FloorTableStats = {
     free: number;
     occupied: number;
+    reserved: number;
 };
+
+function normalizeStatus(status: string | undefined): string {
+    return (status || "AVAILABLE").toUpperCase();
+}
+
+function tableHasActiveOrder(table: Table): boolean {
+    const st = normalizeStatus(table.status);
+    if (
+        table.currentOperationId != null &&
+        String(table.currentOperationId).trim() !== ""
+    ) {
+        return true;
+    }
+    if (st === "TO_PAY") return true;
+    if (st === "OCCUPIED" && table.occupiedById != null) return true;
+    return false;
+}
+
+function tableCanReserveOrOpenOrder(table: Table): boolean {
+    const st = normalizeStatus(table.status);
+    if (st === "RESERVED" || st === "MAINTENANCE") return false;
+    return !tableHasActiveOrder(table);
+}
 
 function computeFloorTableStats(tables: Table[]): FloorTableStats {
     let free = 0;
     let occupied = 0;
+    let reserved = 0;
     for (const table of tables) {
         if (table.isActive === false) continue;
-        if (table.status === "AVAILABLE") {
+        const st = normalizeStatus(table.status);
+        if (st === "AVAILABLE") {
             free += 1;
+        } else if (st === "RESERVED") {
+            reserved += 1;
         } else if (
-            table.status === "OCCUPIED" ||
-            table.status === "TO_PAY" ||
-            table.status === "IN_PROCESS"
+            st === "OCCUPIED" ||
+            st === "TO_PAY" ||
+            st === "IN_PROCESS"
         ) {
             occupied += 1;
         }
     }
-    return { free, occupied };
+    return { free, occupied, reserved };
 }
 
 /** Agrupa ráfagas de eventos WS en un solo GetTablesByFloor */
@@ -176,6 +208,14 @@ const getTableTailwindClasses = (status: string) => {
                 badgeBg: "bg-cyan-600 dark:bg-cyan-500",
                 badgeText: "text-white",
             };
+        case "RESERVED":
+            return {
+                bg: "bg-blue-100 dark:bg-blue-900/30",
+                border: "border-blue-500 dark:border-blue-600",
+                text: "text-blue-900 dark:text-blue-100",
+                badgeBg: "bg-blue-600 dark:bg-blue-500",
+                badgeText: "text-white",
+            };
         case "MAINTENANCE":
         default:
             return {
@@ -240,6 +280,9 @@ const Floor: React.FC<FloorProps> = ({
         useState<RestrictedModalPayload | null>(null);
     const [showCashOpeningRequiredModal, setShowCashOpeningRequiredModal] =
         useState(false);
+    const [showConfirmReservationModal, setShowConfirmReservationModal] =
+        useState(false);
+    const [showReservedTableModal, setShowReservedTableModal] = useState(false);
     const [orderTimerTick, setOrderTimerTick] = useState(() => Date.now());
     /** Candado por mesa vía WS (GraphQL producción puede aún no exponer estos campos en TableType). */
     const [sessionLockOverlayByTableId, setSessionLockOverlayByTableId] =
@@ -393,7 +436,7 @@ const Floor: React.FC<FloorProps> = ({
                 if (!floorId) {
                     return {
                         floorId: floor.id,
-                        stats: { free: 0, occupied: 0 },
+                        stats: { free: 0, occupied: 0, reserved: 0 },
                     };
                 }
 
@@ -411,7 +454,7 @@ const Floor: React.FC<FloorProps> = ({
                 } catch {
                     return {
                         floorId: floor.id,
-                        stats: { free: 0, occupied: 0 },
+                        stats: { free: 0, occupied: 0, reserved: 0 },
                     };
                 }
             }),
@@ -439,9 +482,12 @@ const Floor: React.FC<FloorProps> = ({
     /**
      * Si otro equipo cobra la orden por caja mientras esta PC está en «Elige una opción»,
      * al llegar el refetch/WS la mesa queda sin operación: cerrar el modal para no seguir en una orden inexistente.
+     * No aplica a mesas libres (Reservar / Abrir orden).
      */
     useEffect(() => {
         if (!showStatusModal || !selectedTable?.id) return;
+
+        if (!tableHasActiveOrder(selectedTable)) return;
 
         const live = visibleTables.find(
             (t) => String(t.id) === String(selectedTable.id),
@@ -461,7 +507,7 @@ const Floor: React.FC<FloorProps> = ({
                 : null;
 
         const orderGoneOrTableFreed =
-            live.status === "AVAILABLE" ||
+            normalizeStatus(live.status) === "AVAILABLE" ||
             liveOpId === null ||
             (snapshotOpId != null && liveOpId !== snapshotOpId);
 
@@ -732,13 +778,29 @@ const Floor: React.FC<FloorProps> = ({
             ...table,
             ...(floorRec?.name ? { floorName: String(floorRec.name) } : {}),
         });
-        const hasExistingOrder =
-            Boolean(table.currentOperationId) ||
-            table.status === "OCCUPIED" ||
-            table.status === "TO_PAY";
+
+        const tableStatus = normalizeStatus(table.status);
+
+        if (tableStatus === "RESERVED") {
+            setShowOrder(false);
+            setShowStatusModal(false);
+            setShowConfirmReservationModal(false);
+            setShowReservedTableModal(true);
+            return;
+        }
+
+        const hasExistingOrder = tableHasActiveOrder(table);
 
         if (isCashOpeningBlocked && !hasExistingOrder) {
             setShowCashOpeningRequiredModal(true);
+            return;
+        }
+
+        if (tableCanReserveOrOpenOrder(table)) {
+            setShowOrder(false);
+            setShowReservedTableModal(false);
+            setShowConfirmReservationModal(false);
+            setShowStatusModal(true);
             return;
         }
 
@@ -797,7 +859,7 @@ const Floor: React.FC<FloorProps> = ({
                                     selectedFloorId === floor.id;
                                 const floorStats = floorTableStatsByFloorId[
                                     floor.id
-                                ] ?? { free: 0, occupied: 0 };
+                                ] ?? { free: 0, occupied: 0, reserved: 0 };
                                 return (
                                     <button
                                         key={floor.id}
@@ -836,6 +898,11 @@ const Floor: React.FC<FloorProps> = ({
                                                     ? ""
                                                     : "s"}
                                             </span>
+                                            {floorStats.reserved > 0 && (
+                                                <span className="text-blue-600 dark:text-blue-400">
+                                                    {floorStats.reserved} res.
+                                                </span>
+                                            )}
                                         </div>
                                         {isFloorSelected && (
                                             <div className="absolute right-2 top-2 flex h-2 w-2 rounded-full bg-indigo-500 dark:bg-indigo-400" />
@@ -970,8 +1037,12 @@ const Floor: React.FC<FloorProps> = ({
                                                     )}
 
                                                     {table.userName &&
-                                                        table.status !==
-                                                            "AVAILABLE" && (
+                                                        normalizeStatus(
+                                                            table.status,
+                                                        ) !== "AVAILABLE" &&
+                                                        normalizeStatus(
+                                                            table.status,
+                                                        ) !== "RESERVED" && (
                                                             <div
                                                                 className={`mt-1 max-w-full truncate rounded-lg px-2 py-0.5 ${isXs ? "text-sm" : "text-[11px]"} font-bold ${classes.badgeBg} ${classes.badgeText}`}
                                                             >
@@ -979,10 +1050,30 @@ const Floor: React.FC<FloorProps> = ({
                                                             </div>
                                                         )}
 
+                                                    {normalizeStatus(
+                                                        table.status,
+                                                    ) === "RESERVED" &&
+                                                        table.activeReservation
+                                                            ?.guestName && (
+                                                            <div
+                                                                className={`mt-1 max-w-full truncate rounded-lg px-2 py-0.5 ${isXs ? "text-sm" : "text-[11px]"} font-bold ${classes.badgeBg} ${classes.badgeText}`}
+                                                            >
+                                                                {
+                                                                    table
+                                                                        .activeReservation
+                                                                        .guestName
+                                                                }
+                                                            </div>
+                                                        )}
+
                                                     {table.currentOperation
                                                         ?.notes &&
-                                                        table.status !==
-                                                            "AVAILABLE" && (
+                                                        normalizeStatus(
+                                                            table.status,
+                                                        ) !== "AVAILABLE" &&
+                                                        normalizeStatus(
+                                                            table.status,
+                                                        ) !== "RESERVED" && (
                                                             <div
                                                                 title={
                                                                     table
@@ -1070,6 +1161,33 @@ const Floor: React.FC<FloorProps> = ({
 
                         <div className="space-y-3">
                             {selectedTable &&
+                                tableCanReserveOrOpenOrder(selectedTable) &&
+                                canAccessTable(selectedTable).canAccess && (
+                                    <>
+                                        <button
+                                            onClick={() => {
+                                                setShowStatusModal(false);
+                                                setShowConfirmReservationModal(
+                                                    true,
+                                                );
+                                            }}
+                                            className="w-full rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition-all hover:bg-blue-700"
+                                        >
+                                            Reservar mesa
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                setShowStatusModal(false);
+                                                setShowOrder(true);
+                                            }}
+                                            className="w-full rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition-all hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+                                        >
+                                            Abrir orden
+                                        </button>
+                                    </>
+                                )}
+                            {selectedTable &&
+                                !tableCanReserveOrOpenOrder(selectedTable) &&
                                 canAccessTable(selectedTable).canAccess && (
                                     <button
                                         onClick={() => {
@@ -1160,6 +1278,68 @@ const Floor: React.FC<FloorProps> = ({
                 onClose={() => setShowCashOpeningRequiredModal(false)}
                 onGoToCashRegister={onGoToCashRegister}
             />
+
+            {showConfirmReservationModal &&
+                selectedTable &&
+                companyData?.branch?.id &&
+                user?.id && (
+                    <ConfirmReservationModal
+                        table={selectedTable}
+                        branchId={String(companyData.branch.id)}
+                        userId={String(user.id)}
+                        onClose={() => setShowConfirmReservationModal(false)}
+                        onSuccess={async () => {
+                            setShowConfirmReservationModal(false);
+                            setSelectedTable(null);
+                            showToast("Reserva confirmada", "success");
+                            await refetchTablesFromServer();
+                        }}
+                    />
+                )}
+
+            {showReservedTableModal &&
+                selectedTable &&
+                companyData?.branch?.id &&
+                user?.id && (
+                    <ReservedTableModal
+                        table={selectedTable}
+                        branchId={String(companyData.branch.id)}
+                        userId={String(user.id)}
+                        onClose={() => {
+                            setShowReservedTableModal(false);
+                            setSelectedTable(null);
+                        }}
+                        onCancelled={async () => {
+                            setShowReservedTableModal(false);
+                            setSelectedTable(null);
+                            showToast("Reserva cancelada", "success");
+                            await refetchTablesFromServer();
+                        }}
+                        onSeated={async (operationId) => {
+                            const seatedTable: Table = {
+                                ...selectedTable,
+                                status: "OCCUPIED",
+                                currentOperationId: Number(operationId),
+                                activeReservation: null,
+                                occupiedById: user?.id
+                                    ? Number(user.id)
+                                    : undefined,
+                                userName:
+                                    user?.firstName ||
+                                    user?.fullName ||
+                                    undefined,
+                            };
+                            setShowReservedTableModal(false);
+                            setSelectedTable(seatedTable);
+                            setShowOrder(true);
+                            showToast(
+                                "Cliente en mesa — puede tomar la orden",
+                                "success",
+                            );
+                            await refetchTablesFromServer();
+                        }}
+                    />
+                )}
         </div>
     );
 };

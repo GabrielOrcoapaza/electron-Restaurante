@@ -14,8 +14,9 @@ import EditClient from "../user/editClient";
 import { normalizeLocalTimeHHMMSS } from "../../utils/localDateTime";
 import { filterPersonsForCustomerSearch } from "../../utils/clientSearchUtils";
 import {
-    getVoidConvertBlockedMessage,
-    isWithinVoidConvertWindow,
+    getConvertBlockedMessage,
+    getVoidConvertMaxDays,
+    isWithinConvertTargetWindow,
 } from "../../utils/issuedDocumentVoidPolicy";
 import {
     isBoletaDocumentCode,
@@ -315,27 +316,59 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
         [clientsData, clientSearchTerm, isFactura],
     );
 
+    const convertWindowBlockedMessage = useMemo(() => {
+        if (!targetDocumentId || !selectedTargetDoc) return null;
+        const maxDays =
+            isFactura ? 3 : isBoleta ? 5 : getVoidConvertMaxDays(selectedTargetDoc);
+        if (maxDays === null) return null;
+        if (
+            isWithinConvertTargetWindow(
+                sourceDocument.emissionDate,
+                selectedTargetDoc,
+            )
+        ) {
+            return null;
+        }
+        return getConvertBlockedMessage(
+            sourceDocument.emissionDate,
+            selectedTargetDoc,
+        );
+    }, [
+        targetDocumentId,
+        selectedTargetDoc,
+        isFactura,
+        isBoleta,
+        sourceDocument.emissionDate,
+    ]);
+
     const handleConvert = async () => {
         setError(null);
         setSuccessMsg(null);
 
-        if (
-            !isWithinVoidConvertWindow(
-                sourceDocument.emissionDate,
-                sourceDocument.document.code,
-            )
-        ) {
-            setError(
-                getVoidConvertBlockedMessage(
-                    sourceDocument.emissionDate,
-                    sourceDocument.document.code,
-                ),
-            );
+        if (!targetDocumentId || !targetSerial) {
+            setError("Seleccione tipo de documento y serie");
             return;
         }
 
-        if (!targetDocumentId || !targetSerial) {
+        if (!selectedTargetDoc) {
             setError("Seleccione tipo de documento y serie");
+            return;
+        }
+
+        const mustRespectWindow = isFactura || isBoleta;
+        if (
+            mustRespectWindow &&
+            !isWithinConvertTargetWindow(
+                sourceDocument.emissionDate,
+                selectedTargetDoc,
+            )
+        ) {
+            setError(
+                getConvertBlockedMessage(
+                    sourceDocument.emissionDate,
+                    selectedTargetDoc,
+                ),
+            );
             return;
         }
 
@@ -520,6 +553,14 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                     </div>
                                 </div>
                             </div>
+
+                            {convertWindowBlockedMessage && (
+                                <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/40 dark:bg-amber-950/30">
+                                    <p className="text-xs font-bold text-amber-800 dark:text-amber-200 sm:text-sm">
+                                        {convertWindowBlockedMessage}
+                                    </p>
+                                </div>
+                            )}
 
                             {isSameTypeConversion && (
                                 <div className="mb-4 rounded-xl border border-sky-100 bg-sky-50 p-3 dark:border-sky-900/40 dark:bg-sky-950/30">
@@ -776,7 +817,8 @@ const ConvertDocumentModal: React.FC<ConvertDocumentModalProps> = ({
                                 converting ||
                                 targetDocuments.length === 0 ||
                                 !targetDocumentId ||
-                                !targetSerial
+                                !targetSerial ||
+                                Boolean(convertWindowBlockedMessage)
                             }
                             className="flex-[2] h-11 rounded-xl bg-emerald-600 text-[10px] font-black uppercase tracking-widest text-white shadow-lg shadow-emerald-200 transition-all hover:bg-emerald-700 disabled:opacity-50 dark:shadow-none sm:h-12 sm:text-xs"
                         >

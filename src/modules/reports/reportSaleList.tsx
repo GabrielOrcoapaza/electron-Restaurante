@@ -39,6 +39,7 @@ import {
 } from "../../utils/localPrinterPreference";
 import { issuedItemLineTotal } from "../../utils/taxAmounts";
 import {
+    canConvertToAnyActiveTarget,
     getVoidConvertBlockedMessage,
     getVoidConvertMaxDays,
     isWithinVoidConvertWindow,
@@ -472,15 +473,21 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
     const isActionableDocument = (doc: IssuedDocument): boolean =>
         !isCancelledDocument(doc);
 
-    const branchDocuments: Array<{ id: string; code: string; isActive: boolean }> =
-        documentsConfigData?.documentsByBranch || [];
+    const branchDocuments: Array<{
+        id: string;
+        code: string;
+        description: string;
+        isActive: boolean;
+    }> = documentsConfigData?.documentsByBranch || [];
 
     const canVoidOrConvertDocument = (doc: IssuedDocument): boolean =>
-        isWithinVoidConvertWindow(doc.emissionDate, doc.document.code);
+        isWithinVoidConvertWindow(doc.emissionDate, doc.document);
 
-    const canConvertDocument = (doc: IssuedDocument): boolean =>
-        branchDocuments.some((d) => d.isActive) &&
-        canVoidOrConvertDocument(doc);
+    const canConvertDocument = (doc: IssuedDocument): boolean => {
+        const activeTargets = branchDocuments.filter((d) => d.isActive);
+        if (activeTargets.length === 0) return false;
+        return canConvertToAnyActiveTarget(doc.emissionDate, activeTargets);
+    };
 
     const canReactivateTable = (doc: IssuedDocument): boolean => {
         const isRestaurant =
@@ -561,7 +568,7 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                 type: "error",
                 text: getVoidConvertBlockedMessage(
                     documentForFullAnnul.emissionDate,
-                    documentForFullAnnul.document.code,
+                    documentForFullAnnul.document,
                 ),
             });
             return;
@@ -1363,22 +1370,6 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                                                         <button
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
-                                                                if (
-                                                                    !canVoidOrConvertDocument(
-                                                                        doc,
-                                                                    )
-                                                                ) {
-                                                                    showToast(
-                                                                        getVoidConvertBlockedMessage(
-                                                                            doc.emissionDate,
-                                                                            doc
-                                                                                .document
-                                                                                .code,
-                                                                        ),
-                                                                        "error",
-                                                                    );
-                                                                    return;
-                                                                }
                                                                 setDocumentToConvert(
                                                                     doc,
                                                                 );
@@ -1398,7 +1389,7 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                                         {canVoidInSalesReport &&
                                             isActionableDocument(doc) &&
                                             (getVoidConvertMaxDays(
-                                                doc.document.code,
+                                                doc.document,
                                             ) === null ||
                                                 canVoidOrConvertDocument(
                                                     doc,
@@ -1414,9 +1405,7 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                                                             showToast(
                                                                 getVoidConvertBlockedMessage(
                                                                     doc.emissionDate,
-                                                                    doc
-                                                                        .document
-                                                                        .code,
+                                                                    doc.document,
                                                                 ),
                                                                 "error",
                                                             );

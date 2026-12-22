@@ -15,7 +15,17 @@ export interface ProcessedTableColors {
 }
 
 // Tipos de estado de mesa (coinciden con TABLE_STATUS del modelo Django)
-export type TableStatus = 'AVAILABLE' | 'OCCUPIED' | 'TO_PAY' | 'IN_PROCESS' | 'MAINTENANCE';
+export type TableStatus = 'AVAILABLE' | 'OCCUPIED' | 'TO_PAY' | 'IN_PROCESS' | 'MAINTENANCE' | 'RESERVED';
+
+export interface TableActiveReservation {
+  id: string;
+  guestName: string;
+  guestPhone?: string | null;
+  scheduledAt: string;
+  guestCount: number;
+  notes?: string | null;
+  depositAmount?: number | string | null;
+}
 
 // Tipos para las formas de mesa (coinciden con TABLE_SHAPES del modelo Django)
 export  type TableShape = 'ROUND' | 'SQUARE' | 'CIRCLE' | 'RECTANGLE';
@@ -49,6 +59,7 @@ export interface Table {
   sessionLockedByName?: string | null;
   /** Si es false, la mesa no se muestra en el piso de ventas. */
   isActive?: boolean;
+  activeReservation?: TableActiveReservation | null;
 }
 
 /**

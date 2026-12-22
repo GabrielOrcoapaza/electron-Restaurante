@@ -910,19 +910,32 @@ const CashPay: React.FC<CashPayProps> = ({
         igvAmount
     } = calculatedValues;
 
+    const reservationDepositAmount = roundMoney2(
+        Math.max(0, Number(operation?.reservationDepositAmount) || 0),
+    );
+    const reservationDepositPending = roundMoney2(
+        Math.max(0, Number(operation?.reservationDepositPending) || 0),
+    );
+    const reservationDepositApplied = Boolean(
+        operation?.reservationDepositApplied,
+    );
+    const amountDueNow = roundMoney2(
+        Math.max(0, totalToPay - reservationDepositPending),
+    );
+
     const addPayment = () => {
         const currentTotalPaid = payments.reduce(
             (sum, p) => sum + (Number(p.amount) || 0),
             0,
         );
         if (
-            roundMoney2(totalToPay) <= 0.01 ||
-            roundMoney2(currentTotalPaid) >= roundMoney2(totalToPay)
+            roundMoney2(amountDueNow) <= 0.01 ||
+            roundMoney2(currentTotalPaid) >= roundMoney2(amountDueNow)
         ) {
             return;
         }
         const remainingAmount = roundMoney2(
-            Math.max(0, totalToPay - currentTotalPaid),
+            Math.max(0, amountDueNow - currentTotalPaid),
         );
         setPayments([
             ...payments,
@@ -951,32 +964,37 @@ const CashPay: React.FC<CashPayProps> = ({
         (sum, p) => sum + (Number(p.amount) || 0),
         0,
     );
-    const remaining = totalToPay - totalPaid;
-    const vuelto = remaining < 0 ? Math.abs(remaining) : 0;
-    /** Misma tolerancia que al enviar el pago (totalPaymentsAmount >= paymentTotal - 0.01). */
+    const remaining = amountDueNow - totalPaid;
+    const vuelto = roundMoney2(
+        Math.max(
+            0,
+            reservationDepositPending + totalPaid - totalToPay,
+        ),
+    );
+    /** Misma tolerancia que al enviar el pago (pagos >= deuda neta tras adelanto). */
     const paymentsCoverDebt =
-        roundMoney2(totalToPay) <= 0.01 ||
-        roundMoney2(totalPaid) >= roundMoney2(totalToPay) - 0.01;
+        roundMoney2(amountDueNow) <= 0.01 ||
+        roundMoney2(totalPaid) >= roundMoney2(amountDueNow) - 0.01;
     /** Solo permitir otro método si la suma de pagos es menor que la deuda (DEUDA). */
     const canAddPaymentMethod =
-        roundMoney2(totalToPay) > 0.01 &&
-        roundMoney2(totalPaid) < roundMoney2(totalToPay);
+        roundMoney2(amountDueNow) > 0.01 &&
+        roundMoney2(totalPaid) < roundMoney2(amountDueNow);
 
     useEffect(() => {
         if (payments.length === 1 && payments[0].amount === 0)
-            setPayments([{ ...payments[0], amount: roundMoney2(totalToPay) }]);
-    }, [totalToPay, operation?.id]);
+            setPayments([{ ...payments[0], amount: roundMoney2(amountDueNow) }]);
+    }, [amountDueNow, operation?.id]);
 
     useEffect(() => {
         if (payments.length === 0) return;
         setPayments((prev) =>
             prev.map((p, i) =>
                 i === 0
-                    ? { ...p, amount: roundMoney2(totalToPay) }
+                    ? { ...p, amount: roundMoney2(amountDueNow) }
                     : { ...p, amount: 0 },
             ),
         );
-    }, [totalToPay]);
+    }, [amountDueNow]);
 
     useEffect(() => {
         setDiscountAmount(0);
@@ -1866,16 +1884,24 @@ const CashPay: React.FC<CashPayProps> = ({
             );
 
             // Validar que la suma de pagos sea al menos el total a pagar (permite pagar de más y dar vuelto; total 0 no exige montos > 0)
+            const reservationPendingAtPay = roundMoney2(
+                Math.max(0, Number(operation?.reservationDepositPending) || 0),
+            );
+            const amountDueAtPay = roundMoney2(
+                Math.max(0, paymentTotal - reservationPendingAtPay),
+            );
             const totalPaymentsAmount = payments.reduce(
                 (sum, p) => sum + (Number(p.amount) || 0),
                 0,
             );
             if (
                 paymentTotal > 0.01 &&
-                totalPaymentsAmount < paymentTotal - 0.01
+                totalPaymentsAmount < amountDueAtPay - 0.01
             ) {
                 showToast(
-                    `La suma de los pagos (${currencyFormatter.format(totalPaymentsAmount)}) debe ser al menos el total a pagar (${currencyFormatter.format(paymentTotal)})`,
+                    reservationPendingAtPay > 0.01
+                        ? `La suma de los pagos (${currencyFormatter.format(totalPaymentsAmount)}) debe ser al menos el saldo tras adelanto (${currencyFormatter.format(amountDueAtPay)}; consumo ${currencyFormatter.format(paymentTotal)} − adelanto ${currencyFormatter.format(reservationPendingAtPay)})`
+                        : `La suma de los pagos (${currencyFormatter.format(totalPaymentsAmount)}) debe ser al menos el total a pagar (${currencyFormatter.format(paymentTotal)})`,
                     "error",
                 );
                 return;
@@ -4005,6 +4031,39 @@ const CashPay: React.FC<CashPayProps> = ({
                         gap: "1rem",
                     }}
                 >
+                    {reservationDepositAmount > 0.01 && (
+                        <div
+                            className="rounded-lg border border-sky-200 bg-sky-50 text-sky-800 dark:border-sky-700 dark:bg-sky-900/30 dark:text-sky-100"
+                            style={{
+                                padding: "0.5rem",
+                                fontSize: "0.72rem",
+                                fontWeight: 600,
+                            }}
+                        >
+                            <div>
+                                Adelanto reserva
+                                {operation?.reservationDepositGuestName
+                                    ? ` (${operation.reservationDepositGuestName})`
+                                    : ""}
+                                :{" "}
+                                {currencyFormatter.format(reservationDepositAmount)}
+                                {reservationDepositApplied && (
+                                    <span className="text-sky-600 dark:text-sky-300">
+                                        {" "}
+                                        (aplicado)
+                                    </span>
+                                )}
+                            </div>
+                            {reservationDepositPending > 0.01 && (
+                                <div style={{ marginTop: "0.2rem" }}>
+                                    Se descontará al cobrar:{" "}
+                                    {currencyFormatter.format(
+                                        reservationDepositPending,
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
                     <div
                         className="rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-200"
                         style={{
@@ -4013,10 +4072,26 @@ const CashPay: React.FC<CashPayProps> = ({
                             borderRadius: "4px",
                         }}
                     >
-                        <div style={{ fontSize: "0.7rem" }}>DEUDA</div>
-                        <div style={{ fontSize: "1.5rem", fontWeight: 900 }}>
-                            {currencyFormatter.format(totalToPay)}
+                        <div style={{ fontSize: "0.7rem" }}>
+                            {reservationDepositPending > 0.01
+                                ? "A COBRAR AHORA"
+                                : "DEUDA"}
                         </div>
+                        <div style={{ fontSize: "1.5rem", fontWeight: 900 }}>
+                            {currencyFormatter.format(
+                                reservationDepositPending > 0.01
+                                    ? amountDueNow
+                                    : totalToPay,
+                            )}
+                        </div>
+                        {reservationDepositPending > 0.01 && (
+                            <div
+                                className="text-indigo-600/80 dark:text-indigo-300/80"
+                                style={{ fontSize: "0.65rem" }}
+                            >
+                                Consumo: {currencyFormatter.format(totalToPay)}
+                            </div>
+                        )}
                     </div>
                     <div style={{ flex: 1, overflowY: "auto" }}>
                         <div
@@ -4327,7 +4402,10 @@ const CashPay: React.FC<CashPayProps> = ({
                             className="text-slate-700 dark:text-slate-200"
                         >
                             <span>
-                                RESTA: {currencyFormatter.format(remaining)}
+                                RESTA:{" "}
+                                {currencyFormatter.format(
+                                    Math.max(0, remaining),
+                                )}
                             </span>
                             {vuelto > 0 && (
                                 <span className="text-emerald-600 dark:text-emerald-400">

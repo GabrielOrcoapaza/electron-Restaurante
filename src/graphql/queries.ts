@@ -292,6 +292,10 @@ export const GET_OPERATION_BY_ID_FOR_CASH = gql`
             }
             personId
             branchId
+            reservationDepositAmount
+            reservationDepositPending
+            reservationDepositApplied
+            reservationDepositGuestName
             details {
                 id
                 quantity
@@ -365,6 +369,15 @@ export const GET_TABLES_BY_FLOOR = gql`
             sessionLockedById
             sessionLockExpiresAt
             sessionLockedByName
+            activeReservation {
+                id
+                guestName
+                guestPhone
+                scheduledAt
+                guestCount
+                notes
+                depositAmount
+            }
         }
     }
 `;
