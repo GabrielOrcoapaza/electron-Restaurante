@@ -1,8 +1,12 @@
 import { formatLocalDateYYYYMMDD } from "./localDateTime";
+<<<<<<< HEAD
 import {
     normalizeSunatDocCode,
     saleDocumentSlotFromDoc,
 } from "./sunatDocumentCodes";
+=======
+import { normalizeSunatDocCode } from "./sunatDocumentCodes";
+>>>>>>> f1ca14634bcece3f6a930a9faf9422ef53c84b8f
 
 /** Días hacia atrás (incluye hoy) permitidos para anular o convertir. */
 const VOID_CONVERT_DAYS_BY_CODE: Record<string, number> = {
@@ -10,6 +14,7 @@ const VOID_CONVERT_DAYS_BY_CODE: Record<string, number> = {
     "03": 5, // Boleta
 };
 
+<<<<<<< HEAD
 export type SaleDocumentRef = {
     code?: unknown;
     description?: string | null;
@@ -47,6 +52,11 @@ function docLabelFromRef(
     if (slot === "F") return "factura";
     if (slot === "B") return "boleta";
     return "comprobante";
+=======
+export function getVoidConvertMaxDays(documentCode: string): number | null {
+    // GraphQL envía el código como enum ("A_01"); sin normalizar, el plazo nunca se aplicaba.
+    return VOID_CONVERT_DAYS_BY_CODE[normalizeSunatDocCode(documentCode)] ?? null;
+>>>>>>> f1ca14634bcece3f6a930a9faf9422ef53c84b8f
 }
 
 function parseLocalDateOnly(dateYYYYMMDD: string): Date {
@@ -110,7 +120,17 @@ export function getVoidConvertBlockedMessage(
         referenceDate,
     )!;
     const today = startOfLocalDay(referenceDate);
+<<<<<<< HEAD
     const docLabel = docLabelFromRef(documentCodeOrDoc);
+=======
+    const code = normalizeSunatDocCode(documentCode);
+    const docLabel =
+        code === "01"
+            ? "factura"
+            : code === "03"
+              ? "boleta"
+              : "comprobante";
+>>>>>>> f1ca14634bcece3f6a930a9faf9422ef53c84b8f
 
     return `No se puede anular ni convertir esta ${docLabel}. Solo se permiten comprobantes emitidos del ${formatLocalDateYYYYMMDD(minAllowed)} al ${formatLocalDateYYYYMMDD(today)} (${maxDays} días). Fecha de emisión: ${emissionDate.slice(0, 10)}.`;
 }
