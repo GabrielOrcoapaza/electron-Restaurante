@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from "react";
-import { useQuery } from "@apollo/client";
+import React, { useEffect, useMemo, useState } from "react";
+import { useApolloClient, useQuery } from "@apollo/client";
 import { useAuth } from "../../hooks/useAuth";
 import { useUserPermissions } from "../../hooks/useUserPermissions";
 import { GET_SALES_REPORT, GET_DOCUMENTS } from "../../graphql/queries";
@@ -103,9 +103,33 @@ interface IssuedDocument {
     };
 }
 
+interface SalesReportChartDaily {
+    date: string;
+    amount: number;
+    documentCount: number;
+}
+
+interface SalesReportChartDocType {
+    documentCode?: string | null;
+    documentDescription?: string | null;
+    amount: number;
+    documentCount: number;
+}
+
+interface SalesReportChartBillingStatus {
+    billingStatus: string;
+    documentCount: number;
+}
+
 interface SalesReportData {
     documents: IssuedDocument[];
     summary: SalesReportSummary;
+    listTotalCount?: number;
+    page?: number;
+    pageSize?: number;
+    chartDailySales?: SalesReportChartDaily[];
+    chartByDocumentType?: SalesReportChartDocType[];
+    chartByBillingStatus?: SalesReportChartBillingStatus[];
 }
 
 interface Document {
@@ -121,11 +145,14 @@ const currencyFormatter = new Intl.NumberFormat("es-PE", {
     minimumFractionDigits: 2,
 });
 
+const SALES_REPORT_PAGE_SIZE = 10;
+
 const ReportSale: React.FC = () => {
     const { companyData } = useAuth();
     const { hasPermission } = useUserPermissions();
     const canViewCashSummary = hasPermission("cash.view_summary");
     const { showToast } = useToast();
+    const apolloClient = useApolloClient();
     const branchId = companyData?.branch?.id;
 
     const [startDate, setStartDate] = useState<string>(() =>
@@ -138,6 +165,11 @@ const ReportSale: React.FC = () => {
     const [viewMode, setViewMode] = useState<"list" | "charts">("list");
     const allowCashOpenings = Boolean(companyData?.branch?.allowCashOpenings);
     const [byCashOpening, setByCashOpening] = useState(false);
+    const [page, setPage] = useState(1);
+
+    useEffect(() => {
+        setPage(1);
+    }, [startDate, endDate, selectedDocumentId, byCashOpening]);
 
     const { data: documentsData } = useQuery(GET_DOCUMENTS, {
         variables: { branchId: branchId! },
@@ -154,6 +186,9 @@ const ReportSale: React.FC = () => {
             endDate: endDate,
             documentId: selectedDocumentId || null,
             byCashOpening: allowCashOpenings && byCashOpening ? true : false,
+            page,
+            pageSize: SALES_REPORT_PAGE_SIZE,
+            exportAll: false,
         },
         skip: !branchId || !startDate || !endDate,
         fetchPolicy: "network-only",
@@ -162,6 +197,14 @@ const ReportSale: React.FC = () => {
     const reportData: SalesReportData | null = data?.salesReport || null;
     const summary: SalesReportSummary | null = reportData?.summary || null;
     const salesDocuments: IssuedDocument[] = reportData?.documents || [];
+    const listTotalCount = Number(reportData?.listTotalCount ?? 0);
+    const totalPages = Math.max(
+        1,
+        Math.ceil(listTotalCount / SALES_REPORT_PAGE_SIZE),
+    );
+    const chartDailySales = reportData?.chartDailySales ?? [];
+    const chartByDocumentType = reportData?.chartByDocumentType ?? [];
+    const chartByBillingStatus = reportData?.chartByBillingStatus ?? [];
 
     const usedPaymentMethods = useMemo(
         () => getUsedSalesReportPaymentMethods(summary),
@@ -169,16 +212,50 @@ const ReportSale: React.FC = () => {
     );
 
     const handleExportExcel = async () => {
-        if (!salesDocuments.length) {
+        if (!branchId || !startDate || !endDate) return;
+        if (listTotalCount <= 0 && !loading) {
             showToast("No hay documentos para exportar en este periodo.", "warning");
             return;
         }
 
         try {
+            showToast("Preparando exportación…", "info");
+            const { data: exportData } = await apolloClient.query({
+                query: GET_SALES_REPORT,
+                variables: {
+                    branchId,
+                    startDate,
+                    endDate,
+                    documentId: selectedDocumentId || null,
+                    byCashOpening:
+                        allowCashOpenings && byCashOpening ? true : false,
+                    page: 1,
+                    pageSize: SALES_REPORT_PAGE_SIZE,
+                    exportAll: true,
+                },
+                fetchPolicy: "network-only",
+            });
+            const docs: IssuedDocument[] =
+                exportData?.salesReport?.documents ?? [];
+            const exportSummary: SalesReportSummary | null =
+                exportData?.salesReport?.summary ?? summary;
+            if (!docs.length) {
+                showToast("No hay documentos para exportar en este periodo.", "warning");
+                return;
+            }
+            if (
+                listTotalCount > 5000 &&
+                docs.length >= 5000
+            ) {
+                showToast(
+                    "Se exportaron los primeros 5000 comprobantes. Acote el rango de fechas si necesita el resto.",
+                    "warning",
+                );
+            }
             const sessionLabel = byCashOpening
                 ? `Ventas por aperturas del ${startDate} al ${endDate}`
                 : undefined;
-            const result = await downloadSalesReport(salesDocuments, summary, {
+            const result = await downloadSalesReport(docs, exportSummary, {
                 startDate,
                 endDate,
                 sessionLabel,
@@ -260,7 +337,7 @@ const ReportSale: React.FC = () => {
                     </div>
                     <ReportExportExcelButton
                         onClick={handleExportExcel}
-                        disabled={loading || salesDocuments.length === 0}
+                        disabled={loading || listTotalCount === 0}
                     />
                     <button
                         onClick={() => refetch()}
@@ -486,8 +563,10 @@ const ReportSale: React.FC = () => {
                             </div>
                         ) : (
                             <ReportSaleCharts
-                                documents={salesDocuments}
                                 summary={summary}
+                                chartDailySales={chartDailySales}
+                                chartByDocumentType={chartByDocumentType}
+                                chartByBillingStatus={chartByBillingStatus}
                             />
                         )}
                     </div>
@@ -499,7 +578,11 @@ const ReportSale: React.FC = () => {
                         Documentos Emitidos
                     </h2>
                     <span className="rounded-full bg-slate-50 px-3 py-1 text-[10px] font-black uppercase tracking-widest text-slate-400 dark:bg-slate-800">
-                        {salesDocuments.length} Registros encontrados
+                        {listTotalCount} registro
+                        {listTotalCount !== 1 ? "s" : ""}
+                        {listTotalCount > SALES_REPORT_PAGE_SIZE
+                            ? ` · pág. ${page}/${totalPages}`
+                            : ""}
                     </span>
                 </div>
 
@@ -516,15 +599,62 @@ const ReportSale: React.FC = () => {
                                 ))}
                         </div>
                     ) : (
-                        <ReportSaleList
-                            documents={salesDocuments}
-                            loading={loading}
-                            error={error}
-                            isSmallDesktop={false}
-                            isSmall={false}
-                            isXs={false}
-                            onRefetch={refetch}
-                        />
+                        <>
+                            <ReportSaleList
+                                documents={salesDocuments}
+                                loading={loading}
+                                error={error}
+                                isSmallDesktop={false}
+                                isSmall={false}
+                                isXs={false}
+                                onRefetch={refetch}
+                            />
+                            {listTotalCount > SALES_REPORT_PAGE_SIZE && (
+                                <div className="mt-6 flex flex-col items-center justify-between gap-3 border-t border-slate-100 pt-4 dark:border-slate-800 sm:flex-row">
+                                    <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+                                        Mostrando{" "}
+                                        {(page - 1) * SALES_REPORT_PAGE_SIZE + 1}
+                                        –
+                                        {Math.min(
+                                            page * SALES_REPORT_PAGE_SIZE,
+                                            listTotalCount,
+                                        )}{" "}
+                                        de {listTotalCount}
+                                    </p>
+                                    <div className="flex items-center gap-2">
+                                        <button
+                                            type="button"
+                                            disabled={loading || page <= 1}
+                                            onClick={() =>
+                                                setPage((p) =>
+                                                    Math.max(1, p - 1),
+                                                )
+                                            }
+                                            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-black uppercase tracking-wider text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                        >
+                                            Anterior
+                                        </button>
+                                        <span className="min-w-[5rem] text-center text-xs font-black text-slate-600 dark:text-slate-300">
+                                            {page} / {totalPages}
+                                        </span>
+                                        <button
+                                            type="button"
+                                            disabled={
+                                                loading || page >= totalPages
+                                            }
+                                            onClick={() =>
+                                                setPage((p) =>
+                                                    Math.min(totalPages, p + 1),
+                                                )
+                                            }
+                                            className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-black uppercase tracking-wider text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                                        >
+                                            Siguiente
+                                        </button>
+                                    </div>
+                                </div>
+                            )}
+                        </>
                     )}
                 </div>
             </div>

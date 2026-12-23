@@ -9,20 +9,29 @@ interface SalesReportSummary extends SalesReportPaymentSummary {
     totalAmount: number;
 }
 
-interface IssuedDocument {
-    id: string;
-    emissionDate: string;
-    totalAmount: number;
+interface ChartDailyRow {
+    date: string;
+    amount: number;
+    documentCount: number;
+}
+
+interface ChartDocTypeRow {
+    documentCode?: string | null;
+    documentDescription?: string | null;
+    amount: number;
+    documentCount: number;
+}
+
+interface ChartBillingStatusRow {
     billingStatus: string;
-    document: {
-        code: string;
-        description: string;
-    };
+    documentCount: number;
 }
 
 interface ReportSaleChartsProps {
-    documents: IssuedDocument[];
     summary: SalesReportSummary | null;
+    chartDailySales: ChartDailyRow[];
+    chartByDocumentType: ChartDocTypeRow[];
+    chartByBillingStatus: ChartBillingStatusRow[];
 }
 
 const currencyFormatter = new Intl.NumberFormat("es-PE", {
@@ -268,66 +277,54 @@ function VerticalBarChart({
 }
 
 const ReportSaleCharts: React.FC<ReportSaleChartsProps> = ({
-    documents,
     summary,
+    chartDailySales,
+    chartByDocumentType,
+    chartByBillingStatus,
 }) => {
-    const dailySales = useMemo(() => {
-        const map = new Map<string, { amount: number; count: number }>();
-        for (const doc of documents) {
-            const date = doc.emissionDate;
-            const prev = map.get(date) || { amount: 0, count: 0 };
-            map.set(date, {
-                amount: prev.amount + Number(doc.totalAmount || 0),
-                count: prev.count + 1,
-            });
-        }
-        return Array.from(map.entries())
-            .sort(([a], [b]) => a.localeCompare(b))
-            .map(([date, data]) => ({
-                label: formatChartDate(date),
-                amount: data.amount,
-                count: data.count,
-            }));
-    }, [documents]);
+    const dailySales = useMemo(
+        () =>
+            chartDailySales.map((row) => ({
+                label: formatChartDate(row.date),
+                amount: Number(row.amount || 0),
+                count: row.documentCount,
+            })),
+        [chartDailySales],
+    );
 
-    const byDocumentType = useMemo(() => {
-        const map = new Map<
-            string,
-            { label: string; amount: number; count: number }
-        >();
-        for (const doc of documents) {
-            const key = doc.document.code;
-            const prev = map.get(key) || {
-                label: doc.document.description,
-                amount: 0,
-                count: 0,
-            };
-            map.set(key, {
-                label: prev.label,
-                amount: prev.amount + Number(doc.totalAmount || 0),
-                count: prev.count + 1,
-            });
-        }
-        return Array.from(map.values()).sort((a, b) => b.amount - a.amount);
-    }, [documents]);
+    const byDocumentType = useMemo(
+        () =>
+            chartByDocumentType
+                .map((row) => ({
+                    label:
+                        row.documentDescription ||
+                        row.documentCode ||
+                        "Documento",
+                    amount: Number(row.amount || 0),
+                    count: row.documentCount,
+                }))
+                .sort((a, b) => b.amount - a.amount),
+        [chartByDocumentType],
+    );
 
-    const byBillingStatus = useMemo(() => {
-        const map = new Map<string, number>();
-        for (const doc of documents) {
-            const status = doc.billingStatus?.toUpperCase?.() || "OTRO";
-            map.set(status, (map.get(status) || 0) + 1);
-        }
-        return Array.from(map.entries())
-            .map(([status, count]) => ({
-                status,
-                label:
-                    BILLING_STATUS_LABELS[status]?.label || status,
-                color:
-                    BILLING_STATUS_LABELS[status]?.color || "#94a3b8",
-                count,
-            }))
-            .sort((a, b) => b.count - a.count);
-    }, [documents]);
+    const byBillingStatus = useMemo(
+        () =>
+            chartByBillingStatus
+                .map((row) => {
+                    const status =
+                        row.billingStatus?.toUpperCase?.() || "OTRO";
+                    return {
+                        status,
+                        label:
+                            BILLING_STATUS_LABELS[status]?.label || status,
+                        color:
+                            BILLING_STATUS_LABELS[status]?.color || "#94a3b8",
+                        count: row.documentCount,
+                    };
+                })
+                .sort((a, b) => b.count - a.count),
+        [chartByBillingStatus],
+    );
 
     const paymentSegments = useMemo(() => {
         return getUsedSalesReportPaymentMethods(summary).map((item) => ({
@@ -337,7 +334,12 @@ const ReportSaleCharts: React.FC<ReportSaleChartsProps> = ({
         }));
     }, [summary]);
 
-    if (!documents.length) {
+    const hasChartData =
+        dailySales.length > 0 ||
+        byDocumentType.length > 0 ||
+        (summary?.totalDocuments ?? 0) > 0;
+
+    if (!hasChartData) {
         return (
             <div className="flex min-h-[320px] flex-col items-center justify-center rounded-[32px] border border-dashed border-slate-200 bg-slate-50/50 p-10 text-center dark:border-slate-800 dark:bg-slate-900/50">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-slate-100 text-slate-300 dark:bg-slate-800 dark:text-slate-600">

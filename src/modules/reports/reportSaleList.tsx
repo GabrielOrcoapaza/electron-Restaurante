@@ -1053,17 +1053,6 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                             {/* Card Header */}
                             <div className="flex flex-col p-5 sm:flex-row sm:items-center sm:justify-between gap-4">
                                 <div className="flex items-start gap-4">
-                                    <div
-                                        className={`flex h-12 w-12 items-center justify-center rounded-2xl font-black ${
-                                            isCancelled
-                                                ? "bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
-                                                : doc.document.code === "01"
-                                                  ? "bg-amber-100 text-amber-600"
-                                                  : "bg-indigo-100 text-indigo-600"
-                                        }`}
-                                    >
-                                        {doc.document.code}
-                                    </div>
                                     <div className="flex flex-col">
                                         <div className="flex items-center gap-2">
                                             <span

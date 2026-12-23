@@ -1636,6 +1636,9 @@ export const GET_SALES_REPORT = gql`
         $endDate: Date!
         $documentId: ID
         $byCashOpening: Boolean
+        $page: Int
+        $pageSize: Int
+        $exportAll: Boolean
     ) {
         salesReport(
             branchId: $branchId
@@ -1643,7 +1646,28 @@ export const GET_SALES_REPORT = gql`
             endDate: $endDate
             documentId: $documentId
             byCashOpening: $byCashOpening
+            page: $page
+            pageSize: $pageSize
+            exportAll: $exportAll
         ) {
+            listTotalCount
+            page
+            pageSize
+            chartDailySales {
+                date
+                amount
+                documentCount
+            }
+            chartByDocumentType {
+                documentCode
+                documentDescription
+                amount
+                documentCount
+            }
+            chartByBillingStatus {
+                billingStatus
+                documentCount
+            }
             documents {
                 id
                 serial
