@@ -44,15 +44,11 @@ export function useUserPermissions() {
 
   const effectivePermissions = user?.isSupport
     ? supportPermissions
-    : role === 'ADMIN'
-      ? []
-      : getEffectivePermissions(role, currentUserData?.customPermissions);
+    : getEffectivePermissions(role, currentUserData?.customPermissions);
 
   const hasPermission = (code: string): boolean => {
     if (!user) return false;
     if (user.isSupport) return supportPermissions.includes(code);
-    // Admin siempre tiene todos los permisos
-    if (role === 'ADMIN') return true;
     return effectivePermissions.includes(code);
   };
 

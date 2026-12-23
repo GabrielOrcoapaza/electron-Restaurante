@@ -926,8 +926,7 @@ const LayoutDashboardContent: React.FC = () => {
             companyData?.company?.usesWarehouses ||
                 companyData?.company?.usesMasterIngredients,
         );
-    const canSeeCompanyDashboard =
-        isAdmin || hasPermission("reports.company_dashboard");
+    const canSeeCompanyDashboard = hasPermission("reports.company_dashboard");
     const canSeeReports =
         isAdmin ||
         hasPermission("reports.sales") ||
@@ -2183,7 +2182,8 @@ const LayoutDashboardContent: React.FC = () => {
                         <Delivery onGoToCashRegister={handleGoToCashRegister} />
                     )}
                     {currentView === "branch" && <BranchSettings />}
-                    {currentView === "companyDashboard" && <CompanyDashboard />}
+                    {currentView === "companyDashboard" &&
+                        canSeeCompanyDashboard && <CompanyDashboard />}
                 </main>
             </div>
         </div>
