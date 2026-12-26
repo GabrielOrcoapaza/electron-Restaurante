@@ -8,6 +8,7 @@ import type { CompanyData } from "../context/AuthContext";
 import { getBranchIgvPercentage } from "./getBranchIgvPercentage";
 import { issuedItemDisplayUnitPrice, issuedItemLineTotal } from "./taxAmounts";
 import { buildSunatQrData } from "./buildSunatQrData";
+import { documentCollectionsForReport } from "./salesReportPaymentSummary";
 
 export type IssuedDocumentReportSource = {
     serial: string;
@@ -49,10 +50,15 @@ export type IssuedDocumentReportSource = {
             };
         };
     }>;
+    reservationDepositMethod?: string | null;
+    reservationDepositAmount?: number | null;
     payments?: Array<{
         paymentMethod: string;
         paidAmount: number;
         status?: string;
+        transactionType?: string | null;
+        paymentPurpose?: string | null;
+        isActive?: boolean;
     }>;
     branch?: {
         name?: string;
@@ -207,15 +213,7 @@ export function buildIssuedDocumentReportJson(
     const statusLabel = billingStatusLabel(doc.billingStatus);
     if (statusLabel) payload.billing_status = statusLabel;
 
-    const activePayments = (doc.payments ?? []).filter((p) => {
-        if (String(p.status || "COMPLETED").toUpperCase() === "CANCELLED") {
-            return false;
-        }
-        const purpose = (
-            (p as { paymentPurpose?: string }).paymentPurpose || "SALE"
-        ).toUpperCase();
-        return purpose !== "TIP";
-    });
+    const activePayments = documentCollectionsForReport(doc);
     if (activePayments.length > 0) {
         payload.payments = activePayments.map((p) => ({
             method: formatPaymentMethodLabel(p.paymentMethod),

@@ -23,6 +23,7 @@ import {
     type KitchenNotificationItem,
 } from "../utils/kitchenNotificationDedup";
 import Floor from "../modules/sales/floor";
+import ReservationReminders from "../modules/sales/ReservationReminders";
 import CashPay from "../modules/cash/cashPay";
 import Cashs from "../modules/cash/cashs";
 import Message from "../modules/cash/message";
@@ -1788,6 +1789,21 @@ const LayoutDashboardContent: React.FC = () => {
                         </div>
                     </div>
                 </header>
+
+                {/* Mismo permiso que exige el backend para gestionar reservas */}
+                {companyData?.branch?.id &&
+                    user?.id &&
+                    (hasPermission("orders.create") ||
+                        hasPermission("sales.pay")) && (
+                        <ReservationReminders
+                            key={companyData.branch.id}
+                            branchId={String(companyData.branch.id)}
+                            userId={String(user.id)}
+                            onTablesChanged={() =>
+                                setFloorsTablesRefreshNonce((n) => n + 1)
+                            }
+                        />
+                    )}
 
                 {/* Contenido */}
                 <main

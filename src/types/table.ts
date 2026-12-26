@@ -25,6 +25,20 @@ export interface TableActiveReservation {
   guestCount: number;
   notes?: string | null;
   depositAmount?: number | string | null;
+  /** Pago del adelanto ya ingresado a caja. */
+  depositPayment?: { id: string; paymentMethod: string } | null;
+}
+
+/** Reserva confirmada de la sucursal (tableReservationsByBranch). */
+export interface BranchReservation extends TableActiveReservation {
+  tableId: number;
+  tableName: string;
+  /** Estado actual de la mesa, para avisar si sigue ocupada. */
+  table?: {
+    id: string;
+    status: string;
+    floor?: { id: string; name: string } | null;
+  } | null;
 }
 
 // Tipos para las formas de mesa (coinciden con TABLE_SHAPES del modelo Django)

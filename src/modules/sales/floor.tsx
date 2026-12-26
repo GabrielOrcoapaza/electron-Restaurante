@@ -11,7 +11,7 @@ import { useResponsive } from "../../hooks/useResponsive";
 import { useUserPermissions } from "../../hooks/useUserPermissions";
 import { useWebSocket } from "../../context/WebSocketContext";
 import { useToast } from "../../context/ToastContext";
-import type { Table } from "../../types/table";
+import type { BranchReservation, Table } from "../../types/table";
 import {
     hasVisibleTableSessionLock,
     applySessionLockToOverlayMap,
@@ -20,6 +20,7 @@ import {
     type TableSessionLockOverlay,
 } from "../../types/table";
 import {
+    GET_CONFIRMED_RESERVATIONS,
     GET_FLOORS_BY_BRANCH,
     GET_TABLES_BY_FLOOR,
 } from "../../graphql/queries";
@@ -36,9 +37,20 @@ import { CashOpeningRequiredModal } from "../../components/CashOpeningRequiredMo
 import { useCashOpeningGate } from "../../hooks/useCashOpeningGate";
 import {
     ConfirmReservationModal,
+    ReservationsListModal,
     ReservedTableModal,
 } from "./TableReservationModals";
+import {
+    formatScheduledDisplay,
+    formatReservationTime,
+    isReservationForToday,
+    isReservationPending,
+    minutesUntil,
+    reservationCountdown,
+    tableFromReservation,
+} from "../../utils/tableReservations";
 
+const RESERVATIONS_POLL_MS = 120_000;
 const FLOOR_ORDER_START_STORAGE_PREFIX = "appsuma:floorOrderStart:v1";
 
 type FloorTableAccessResult = {
@@ -283,6 +295,7 @@ const Floor: React.FC<FloorProps> = ({
     const [showConfirmReservationModal, setShowConfirmReservationModal] =
         useState(false);
     const [showReservedTableModal, setShowReservedTableModal] = useState(false);
+    const [showReservationsList, setShowReservationsList] = useState(false);
     const [orderTimerTick, setOrderTimerTick] = useState(() => Date.now());
     /** Candado por mesa vía WS (GraphQL producción puede aún no exponer estos campos en TableType). */
     const [sessionLockOverlayByTableId, setSessionLockOverlayByTableId] =
@@ -368,6 +381,38 @@ const Floor: React.FC<FloorProps> = ({
             });
         },
     });
+
+    const {
+        data: reservationsData,
+        loading: reservationsLoading,
+        error: reservationsError,
+        refetch: refetchReservations,
+    } = useQuery(GET_CONFIRMED_RESERVATIONS, {
+        variables: { branchId: String(companyData?.branch.id) },
+        skip: !companyData?.branch.id,
+        fetchPolicy: "network-only",
+        // Con permiso, ReservationReminders ya consulta lo mismo y actualiza la caché.
+        pollInterval:
+            hasPermission("orders.create") || hasPermission("sales.pay")
+                ? 0
+                : RESERVATIONS_POLL_MS,
+    });
+    const reservations: BranchReservation[] =
+        reservationsData?.tableReservationsByBranch ?? [];
+    const now = orderTimerTick;
+    const pendingReservationsCount = reservations.filter((r) =>
+        isReservationPending(r, now),
+    ).length;
+    /** Próxima reserva de la mesa (las de hora pasada se atienden desde la lista o la mesa azul). */
+    const nextReservationFor = (table: Table) =>
+        reservations.find(
+            (r) =>
+                String(r.tableId) === String(table.id) &&
+                new Date(r.scheduledAt).getTime() > now,
+        );
+    const reloadReservations = () => {
+        void refetchReservations().catch(() => {});
+    };
 
     /**
      * Candado de sesión solo al estar en la pantalla de orden (order.tsx).
@@ -780,6 +825,7 @@ const Floor: React.FC<FloorProps> = ({
         });
 
         const tableStatus = normalizeStatus(table.status);
+        reloadReservations();
 
         if (tableStatus === "RESERVED") {
             setShowOrder(false);
@@ -818,6 +864,10 @@ const Floor: React.FC<FloorProps> = ({
             setShowOrder(true);
         }
     };
+
+    const selectedTableNextReservation = selectedTable
+        ? nextReservationFor(selectedTable)
+        : undefined;
 
     if (floorsLoading) {
         return (
@@ -928,6 +978,23 @@ const Floor: React.FC<FloorProps> = ({
             {selectedFloorId && (
                 <div className="mt-6 flex flex-1 flex-col overflow-hidden">
                     <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-950">
+                        <div className="mb-3 flex shrink-0 justify-end">
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    reloadReservations();
+                                    setShowReservationsList(true);
+                                }}
+                                className="rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300"
+                            >
+                                📅 Reservas
+                                {pendingReservationsCount > 0 && (
+                                    <span className="ml-2 rounded-full bg-rose-600 px-2 py-0.5 text-white">
+                                        {pendingReservationsCount} hoy
+                                    </span>
+                                )}
+                            </button>
+                        </div>
                         {tablesLoading ? (
                             <div className="flex flex-1 items-center justify-center text-slate-500 dark:text-slate-400">
                                 Cargando mesas...
@@ -992,6 +1059,8 @@ const Floor: React.FC<FloorProps> = ({
 
                                         const accessCheck =
                                             canAccessTable(table);
+                                        const nextReservation =
+                                            nextReservationFor(table);
                                         const showSessionLockIcon =
                                             hasVisibleTableSessionLock(table);
                                         const sessionLockDisplayName = (
@@ -1063,6 +1132,52 @@ const Floor: React.FC<FloorProps> = ({
                                                                         .activeReservation
                                                                         .guestName
                                                                 }
+                                                            </div>
+                                                        )}
+
+                                                    {normalizeStatus(
+                                                        table.status,
+                                                    ) === "RESERVED" &&
+                                                        table.activeReservation && (
+                                                            <div
+                                                                className={`mt-1 max-w-full truncate rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                                                                    minutesUntil(
+                                                                        table.activeReservation,
+                                                                        now,
+                                                                    ) < 0
+                                                                        ? "animate-pulse bg-rose-600 text-white motion-reduce:animate-none"
+                                                                        : "bg-white/60 text-blue-900 dark:bg-black/30 dark:text-blue-100"
+                                                                }`}
+                                                            >
+                                                                {reservationCountdown(
+                                                                    table.activeReservation,
+                                                                    now,
+                                                                )}
+                                                            </div>
+                                                        )}
+
+                                                    {normalizeStatus(
+                                                        table.status,
+                                                    ) !== "RESERVED" &&
+                                                        nextReservation &&
+                                                        isReservationForToday(
+                                                            nextReservation,
+                                                        ) && (
+                                                            <div
+                                                                title={`Reserva de ${nextReservation.guestName}`}
+                                                                className={`mt-1 max-w-full truncate rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                                                                    minutesUntil(
+                                                                        nextReservation,
+                                                                        now,
+                                                                    ) <= 60
+                                                                        ? "bg-rose-600 text-white"
+                                                                        : "bg-blue-100 text-blue-800 dark:bg-blue-900/60 dark:text-blue-200"
+                                                                }`}
+                                                            >
+                                                                📅{" "}
+                                                                {formatReservationTime(
+                                                                    nextReservation.scheduledAt,
+                                                                )}
                                                             </div>
                                                         )}
 
@@ -1157,6 +1272,15 @@ const Floor: React.FC<FloorProps> = ({
                             <p className="text-sm text-slate-500 dark:text-slate-400">
                                 Capacidad: {selectedTable.capacity}
                             </p>
+                            {selectedTableNextReservation && (
+                                <p className="mt-2 text-sm font-semibold text-blue-700 dark:text-blue-300">
+                                    📅 Próxima reserva:{" "}
+                                    {formatScheduledDisplay(
+                                        selectedTableNextReservation.scheduledAt,
+                                    )}{" "}
+                                    — {selectedTableNextReservation.guestName}
+                                </p>
+                            )}
                         </div>
 
                         <div className="space-y-3">
@@ -1199,6 +1323,17 @@ const Floor: React.FC<FloorProps> = ({
                                         Orden
                                     </button>
                                 )}
+                            {tableHasActiveOrder(selectedTable) && (
+                                <button
+                                    onClick={() => {
+                                        setShowStatusModal(false);
+                                        setShowConfirmReservationModal(true);
+                                    }}
+                                    className="w-full rounded-xl border border-blue-200 bg-blue-50 px-5 py-3 text-sm font-semibold text-blue-700 transition-all hover:bg-blue-100 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-300"
+                                >
+                                    Reservar para más tarde
+                                </button>
+                            )}
                             <button
                                 onClick={() => {
                                     const tableForCash = selectedTable;
@@ -1292,10 +1427,32 @@ const Floor: React.FC<FloorProps> = ({
                             setShowConfirmReservationModal(false);
                             setSelectedTable(null);
                             showToast("Reserva confirmada", "success");
+                            reloadReservations();
                             await refetchTablesFromServer();
                         }}
                     />
                 )}
+
+            {showReservationsList && (
+                <ReservationsListModal
+                    reservations={reservations}
+                    loading={reservationsLoading}
+                    error={reservationsError?.message}
+                    onClose={() => setShowReservationsList(false)}
+                    onSelect={(reservation) => {
+                        const onFloor = visibleTables.find(
+                            (t) => String(t.id) === String(reservation.tableId),
+                        );
+                        // La mesa puede ser de otro piso: basta con sus datos básicos.
+                        setSelectedTable({
+                            ...(onFloor ?? tableFromReservation(reservation)),
+                            activeReservation: reservation,
+                        });
+                        setShowReservationsList(false);
+                        setShowReservedTableModal(true);
+                    }}
+                />
+            )}
 
             {showReservedTableModal &&
                 selectedTable &&
@@ -1309,10 +1466,26 @@ const Floor: React.FC<FloorProps> = ({
                             setShowReservedTableModal(false);
                             setSelectedTable(null);
                         }}
+                        onNewReservation={
+                            isCashOpeningBlocked
+                                ? undefined
+                                : () => {
+                                      setShowReservedTableModal(false);
+                                      setShowConfirmReservationModal(true);
+                                  }
+                        }
                         onCancelled={async () => {
                             setShowReservedTableModal(false);
                             setSelectedTable(null);
                             showToast("Reserva cancelada", "success");
+                            reloadReservations();
+                            await refetchTablesFromServer();
+                        }}
+                        onEdited={async () => {
+                            setShowReservedTableModal(false);
+                            setSelectedTable(null);
+                            showToast("Reserva actualizada", "success");
+                            reloadReservations();
                             await refetchTablesFromServer();
                         }}
                         onSeated={async (operationId) => {
@@ -1336,6 +1509,7 @@ const Floor: React.FC<FloorProps> = ({
                                 "Cliente en mesa — puede tomar la orden",
                                 "success",
                             );
+                            reloadReservations();
                             await refetchTablesFromServer();
                         }}
                     />

@@ -1,10 +1,13 @@
-/** Pagos que cuentan como cobro de venta en informes (excluye propinas TIP). */
+/** Pagos que cuentan como cobro de venta en informes (excluye propinas TIP y egresos como el vuelto de un adelanto). */
 export function isSalePaymentForReport(payment: {
+    transactionType?: string | null;
     paymentPurpose?: string | null;
     status?: string | null;
     isActive?: boolean | null;
 }): boolean {
     if (payment.isActive === false) return false;
+    if ((payment.transactionType || "").toUpperCase() === "EXPENSE")
+        return false;
     if ((payment.status || "").toUpperCase() === "CANCELLED") return false;
     const purpose = (payment.paymentPurpose || "SALE").toUpperCase();
     return purpose !== "TIP";
@@ -12,12 +15,54 @@ export function isSalePaymentForReport(payment: {
 
 export function salePaymentsForReport<
     T extends {
+        transactionType?: string | null;
         paymentPurpose?: string | null;
         status?: string | null;
         isActive?: boolean | null;
     },
 >(payments: T[] | null | undefined): T[] {
     return (payments ?? []).filter(isSalePaymentForReport);
+}
+
+type ReportPayment = {
+    paymentMethod: string;
+    paidAmount: number;
+    transactionType?: string | null;
+    paymentPurpose?: string | null;
+    status?: string | null;
+    isActive?: boolean | null;
+};
+
+/**
+ * Con qué se pagó el comprobante: el adelanto de reserva usado (se cobró aparte,
+ * con su propio método) y los cobros de la venta.
+ */
+export function documentCollectionsForReport<T extends ReportPayment>(doc: {
+    payments?: T[] | null;
+    reservationDepositMethod?: string | null;
+    reservationDepositAmount?: number | null;
+}): Array<{
+    paymentMethod: string;
+    paidAmount: number;
+    /** Pago de la venta; null si es el adelanto de la reserva. */
+    payment: T | null;
+}> {
+    const payments = salePaymentsForReport(doc.payments).map((payment) => ({
+        paymentMethod: payment.paymentMethod,
+        paidAmount: payment.paidAmount,
+        payment: payment as T | null,
+    }));
+    const deposit = Number(doc.reservationDepositAmount ?? 0);
+    if (!doc.reservationDepositMethod || deposit <= 0) return payments;
+    return [
+        {
+            paymentMethod: doc.reservationDepositMethod,
+            paidAmount: deposit,
+            payment: null,
+        },
+        // Si el adelanto cubrió todo, la venta lleva un cobro en cero.
+        ...payments.filter((p) => Number(p.paidAmount) > 0),
+    ];
 }
 
 /** Totales por método de pago del summary de salesReport (backend Django). */

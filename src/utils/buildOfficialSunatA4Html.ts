@@ -7,6 +7,7 @@ import { amountToWordsPe } from "./amountToWordsPe";
 import { getFullImageUrl, isLikelyImagePath } from "./getFullImageUrl";
 import type { CompanyData } from "../context/AuthContext";
 import type { IssuedDocumentReportSource } from "./buildIssuedDocumentReportJson";
+import { documentCollectionsForReport } from "./salesReportPaymentSummary";
 import {
     issuedItemDisplayUnitPrice,
     issuedItemLineTotal,
@@ -163,12 +164,18 @@ export async function buildOfficialSunatA4Html(
         doc.user?.fullName?.trim() ||
         "";
 
-    const activePayments = (doc.payments ?? []).filter(
-        (p) => String(p.status || "COMPLETED").toUpperCase() !== "CANCELLED",
-    );
-    const primaryPayment = activePayments[0];
-    const paymentText = primaryPayment
-        ? `${paymentLabel(primaryPayment.paymentMethod)}: S/ ${fmtMoney(primaryPayment.paidAmount)}`
+    const collections = documentCollectionsForReport(doc);
+    // Con adelanto de reserva se muestran todos los pagos; si no, el principal.
+    const shownPayments = doc.reservationDepositAmount
+        ? collections
+        : collections.slice(0, 1);
+    const paymentText = shownPayments.length
+        ? shownPayments
+              .map(
+                  (p) =>
+                      `${paymentLabel(p.paymentMethod)}: S/ ${fmtMoney(p.paidAmount)}`,
+              )
+              .join(" / ")
         : `EFECTIVO [CONTADO]: S/ ${fmtMoney(doc.totalAmount)}`;
 
     const amountInWords = amountToWordsPe(doc.totalAmount);

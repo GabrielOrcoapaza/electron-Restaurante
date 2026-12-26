@@ -977,6 +977,11 @@ const CashPay: React.FC<CashPayProps> = ({
             reservationDepositPending + totalPaid - totalToPay,
         ),
     );
+    /** Parte del adelanto que no se consumió: el backend la registra como egreso con el método elegido. */
+    const depositChange =
+        detailsForTotal.length === detailsToUse.length
+            ? roundMoney2(Math.max(0, reservationDepositPending - totalToPay))
+            : 0;
     /** Misma tolerancia que al enviar el pago (pagos >= deuda neta tras adelanto). */
     const paymentsCoverDebt =
         roundMoney2(amountDueNow) <= 0.01 ||
@@ -1896,6 +1901,18 @@ const CashPay: React.FC<CashPayProps> = ({
             const amountDueAtPay = roundMoney2(
                 Math.max(0, paymentTotal - reservationPendingAtPay),
             );
+            // El backend aplica el adelanto completo en el primer comprobante: si esta
+            // parte vale menos, el resto de la cuenta se cobraría de más.
+            if (
+                isPartialPayment &&
+                reservationPendingAtPay > paymentTotal + 0.01
+            ) {
+                showToast(
+                    `El adelanto (${currencyFormatter.format(reservationPendingAtPay)}) es mayor que los productos seleccionados (${currencyFormatter.format(paymentTotal)}). Cobre primero una parte igual o mayor al adelanto, o la cuenta completa.`,
+                    "error",
+                );
+                return;
+            }
             const totalPaymentsAmount = payments.reduce(
                 (sum, p) => sum + (Number(p.amount) || 0),
                 0,
@@ -1913,7 +1930,8 @@ const CashPay: React.FC<CashPayProps> = ({
                 return;
             }
 
-            // Preparar pagos para enviar al backend: siempre enviar exactamente el monto del documento (paymentTotal)
+            // Preparar pagos para enviar al backend: siempre enviar exactamente el saldo a cobrar (amountDueAtPay),
+            // es decir el documento menos el adelanto de reserva, que el backend registra aparte.
             // Si el cliente pagó de más, el vuelto se da en caja y no se registra en el backend
             let paymentsToSend: Array<{
                 cashRegisterId: string;
@@ -1927,7 +1945,18 @@ const CashPay: React.FC<CashPayProps> = ({
                 referenceNumber: string | null;
                 notes: null;
             }>;
-            if (paymentTotal <= 0.01) {
+            if (
+                reservationPendingAtPay > paymentTotal + 0.01 &&
+                payments[0]?.method === "CREDITO"
+            ) {
+                showToast(
+                    "Elija con qué método se devuelve el resto del adelanto (no puede ser crédito).",
+                    "error",
+                );
+                return;
+            }
+            if (amountDueAtPay <= 0.01) {
+                // Nada por cobrar (total 0 o cubierto por el adelanto)
                 paymentsToSend = [
                     {
                         cashRegisterId: cashRegisterIdToUse,
@@ -1942,7 +1971,9 @@ const CashPay: React.FC<CashPayProps> = ({
                         notes: null,
                     },
                 ];
-            } else if (Math.abs(totalPaymentsAmount - paymentTotal) <= 0.01) {
+            } else if (
+                Math.abs(totalPaymentsAmount - amountDueAtPay) <= 0.01
+            ) {
                 // Monto exacto: usar los pagos tal cual
                 paymentsToSend = payments
                     .filter((p) => Number(p.amount) > 0)
@@ -1961,7 +1992,7 @@ const CashPay: React.FC<CashPayProps> = ({
                         notes: null,
                     }));
             } else {
-                // Cliente pagó de más (habrá vuelto): enviar un solo pago por el monto del documento
+                // Cliente pagó de más (habrá vuelto): enviar un solo pago por el saldo a cobrar
                 const firstPayment = payments.find((p) => Number(p.amount) > 0);
                 paymentsToSend = [
                     {
@@ -1969,8 +2000,8 @@ const CashPay: React.FC<CashPayProps> = ({
                         paymentType: "CASH",
                         paymentMethod: firstPayment?.method || "CASH",
                         transactionType: "INCOME",
-                        totalAmount: paymentTotal,
-                        paidAmount: paymentTotal,
+                        totalAmount: amountDueAtPay,
+                        paidAmount: amountDueAtPay,
                         paymentDate: formatInstantISO(now),
                         dueDate: null,
                         referenceNumber: null,
@@ -2286,7 +2317,9 @@ const CashPay: React.FC<CashPayProps> = ({
                     const openCashDrawer = paymentsToSend.some(
                         (p) =>
                             p.paymentMethod === "CASH" &&
-                            Number(p.paidAmount) > 0,
+                            (Number(p.paidAmount) > 0 ||
+                                // Hay que sacar el vuelto del adelanto
+                                reservationPendingAtPay > paymentTotal + 0.01),
                     );
                     const localPrintOk = await invokeLocalIssuedDocumentPrint(
                         {
@@ -4131,6 +4164,14 @@ const CashPay: React.FC<CashPayProps> = ({
                                 + Pago
                             </button>
                         </div>
+                        {depositChange > 0.01 && (
+                            <div className="mb-2 rounded-lg border border-emerald-300 bg-emerald-50 p-2 text-xs font-semibold text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200">
+                                El adelanto cubre la cuenta. Devuelva{" "}
+                                {currencyFormatter.format(depositChange)} al
+                                cliente y elija abajo con qué método: saldrá de
+                                caja como egreso.
+                            </div>
+                        )}
                         {payments.map((p) => (
                             <div
                                 key={p.id}

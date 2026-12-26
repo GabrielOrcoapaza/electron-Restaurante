@@ -1,7 +1,7 @@
 
 import { exportToExcel, type ExcelRow, type ExportToExcelResult } from "../../utils/exportToExcel";
 import { getPaymentMethodLabel } from "../../utils/paymentMethodLabels";
-import { salePaymentsForReport } from "../../utils/salesReportPaymentSummary";
+import { documentCollectionsForReport } from "../../utils/salesReportPaymentSummary";
 import type { SoldProductItem, SoldProductsSummary } from "./reportsProductsSold";
 import type { CategorySalesGroup, CategorySalesSummary } from "./reportCategorySalesList";
 import type { ExpensePayment, ExpenseReportSummary } from "./reportExpense";
@@ -384,10 +384,13 @@ type SalesDocumentForExport = {
         user?: { fullName: string } | null;
         table?: { name: string; floor?: { name: string } | null } | null;
     } | null;
+    reservationDepositMethod?: string | null;
+    reservationDepositAmount?: number | null;
     payments?: Array<{
         paymentMethod: string;
         paidAmount: number;
         status?: string;
+        transactionType?: string | null;
         paymentPurpose?: string | null;
         isActive?: boolean;
     }>;
@@ -404,7 +407,7 @@ export async function downloadSalesReport(
     range: DateRange,
 ): Promise<ExportToExcelResult> {
     const documentRows: ExcelRow[] = documents.map((doc) => {
-        const activePayments = salePaymentsForReport(doc.payments);
+        const activePayments = documentCollectionsForReport(doc);
 
         return {
             Comprobante: `${doc.serial}-${doc.number}`,

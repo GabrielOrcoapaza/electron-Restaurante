@@ -347,6 +347,50 @@ export const GET_FLOORS_BY_BRANCH = gql`
 `;
 
 // Query para obtener mesas de un piso específico
+export const GET_TABLES_FOR_RESERVATION = gql`
+    query GetTablesForReservation($branchId: ID!) {
+        tablesByBranch(branchId: $branchId) {
+            id
+            name
+            capacity
+            status
+            isActive
+            floor {
+                id
+                name
+            }
+        }
+    }
+`;
+
+export const GET_CONFIRMED_RESERVATIONS = gql`
+    query GetConfirmedReservations($branchId: ID!) {
+        tableReservationsByBranch(branchId: $branchId, status: "CONFIRMED") {
+            id
+            tableId
+            tableName
+            table {
+                id
+                status
+                floor {
+                    id
+                    name
+                }
+            }
+            guestName
+            guestPhone
+            scheduledAt
+            guestCount
+            notes
+            depositAmount
+            depositPayment {
+                id
+                paymentMethod
+            }
+        }
+    }
+`;
+
 export const GET_TABLES_BY_FLOOR = gql`
     query GetTablesByFloor($floorId: ID!) {
         tablesByFloor(floorId: $floorId) {
@@ -377,6 +421,10 @@ export const GET_TABLES_BY_FLOOR = gql`
                 guestCount
                 notes
                 depositAmount
+                depositPayment {
+                    id
+                    paymentMethod
+                }
             }
         }
     }
@@ -1736,9 +1784,12 @@ export const GET_SALES_REPORT = gql`
                         }
                     }
                 }
+                reservationDepositMethod
+                reservationDepositAmount
                 payments {
                     id
                     paymentMethod
+                    transactionType
                     paymentPurpose
                     paidAmount
                     paymentDate

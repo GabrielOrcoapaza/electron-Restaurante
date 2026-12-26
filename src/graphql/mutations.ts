@@ -348,6 +348,7 @@ export const UPDATE_TABLE = gql`
     }
 `;
 
+/** Reserva sin adelanto (también la aceptan los servidores sin `depositMethod`). */
 export const CONFIRM_TABLE_RESERVATION = gql`
     mutation ConfirmTableReservation(
         $branchId: ID!
@@ -358,7 +359,39 @@ export const CONFIRM_TABLE_RESERVATION = gql`
         $guestPhone: String
         $guestCount: Int
         $notes: String
-        $depositAmount: Decimal
+    ) {
+        confirmTableReservation(
+            branchId: $branchId
+            tableId: $tableId
+            userId: $userId
+            scheduledAt: $scheduledAt
+            guestName: $guestName
+            guestPhone: $guestPhone
+            guestCount: $guestCount
+            notes: $notes
+        ) {
+            success
+            message
+            reservation {
+                id
+            }
+        }
+    }
+`;
+
+/** El adelanto entra a caja al confirmar, con el método indicado. */
+export const CONFIRM_TABLE_RESERVATION_WITH_DEPOSIT = gql`
+    mutation ConfirmTableReservationWithDeposit(
+        $branchId: ID!
+        $tableId: ID!
+        $userId: ID!
+        $scheduledAt: String!
+        $guestName: String!
+        $guestPhone: String
+        $guestCount: Int
+        $notes: String
+        $depositAmount: Decimal!
+        $depositMethod: String!
     ) {
         confirmTableReservation(
             branchId: $branchId
@@ -370,14 +403,41 @@ export const CONFIRM_TABLE_RESERVATION = gql`
             guestCount: $guestCount
             notes: $notes
             depositAmount: $depositAmount
+            depositMethod: $depositMethod
         ) {
             success
             message
             reservation {
                 id
-                guestName
-                scheduledAt
-                depositAmount
+            }
+        }
+    }
+`;
+
+/** Lo que no se envía queda igual; el adelanto sigue en la misma reserva. */
+export const UPDATE_TABLE_RESERVATION = gql`
+    mutation UpdateTableReservation(
+        $branchId: ID!
+        $reservationId: ID!
+        $tableId: ID
+        $scheduledAt: String
+        $guestPhone: String
+        $guestCount: Int
+        $notes: String
+    ) {
+        updateTableReservation(
+            branchId: $branchId
+            reservationId: $reservationId
+            tableId: $tableId
+            scheduledAt: $scheduledAt
+            guestPhone: $guestPhone
+            guestCount: $guestCount
+            notes: $notes
+        ) {
+            success
+            message
+            reservation {
+                id
             }
         }
     }
@@ -395,6 +455,28 @@ export const CANCEL_TABLE_RESERVATION = gql`
             reservationId: $reservationId
             userId: $userId
             reason: $reason
+        ) {
+            success
+            message
+        }
+    }
+`;
+
+/** Cancela una reserva con adelanto en caja: se devuelve (egreso) o se retiene. */
+export const CANCEL_TABLE_RESERVATION_WITH_DEPOSIT = gql`
+    mutation CancelTableReservationWithDeposit(
+        $branchId: ID!
+        $reservationId: ID!
+        $userId: ID!
+        $reason: String
+        $refundDeposit: Boolean!
+    ) {
+        cancelTableReservation(
+            branchId: $branchId
+            reservationId: $reservationId
+            userId: $userId
+            reason: $reason
+            refundDeposit: $refundDeposit
         ) {
             success
             message

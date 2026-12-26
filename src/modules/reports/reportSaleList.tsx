@@ -7,7 +7,10 @@ import {
 } from "../../graphql/mutations";
 import { GET_DOCUMENTS } from "../../graphql/queries";
 import { useAuth } from "../../hooks/useAuth";
-import { salePaymentsForReport } from "../../utils/salesReportPaymentSummary";
+import {
+    documentCollectionsForReport,
+    salePaymentsForReport,
+} from "../../utils/salesReportPaymentSummary";
 import { useUserPermissions } from "../../hooks/useUserPermissions";
 import { useToast } from "../../context/ToastContext";
 import ConvertDocumentModal from "./convertDocumentModal";
@@ -110,9 +113,13 @@ interface IssuedDocument {
             };
         };
     }>;
+    /** Adelanto de reserva que pagó parte de este comprobante. */
+    reservationDepositMethod?: string | null;
+    reservationDepositAmount?: number | null;
     payments: Array<{
         id: string;
         paymentMethod: string;
+        transactionType?: string | null;
         paymentPurpose?: string | null;
         paidAmount: number;
         paymentDate: string;
@@ -1533,8 +1540,8 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                                                     Información de Pago
                                                 </h4>
                                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                                    {salePaymentsForReport(
-                                                        doc.payments,
+                                                    {documentCollectionsForReport(
+                                                        doc,
                                                     ).map((p) => {
                                                         const info =
                                                             getPaymentMethodInfo(
@@ -1542,7 +1549,11 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                                                             );
                                                         return (
                                                             <div
-                                                                key={p.id}
+                                                                key={
+                                                                    p.payment
+                                                                        ?.id ??
+                                                                    "deposit"
+                                                                }
                                                                 className={`flex items-center justify-between rounded-2xl border border-transparent p-4 ${info.bg}`}
                                                             >
                                                                 <div className="flex flex-col">
@@ -1554,11 +1565,13 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
                                                                         }
                                                                     </span>
                                                                     <span className="text-[10px] font-bold text-slate-400 opacity-70">
-                                                                        {dateFormatter.format(
-                                                                            new Date(
-                                                                                p.paymentDate,
-                                                                            ),
-                                                                        )}
+                                                                        {p.payment
+                                                                            ? dateFormatter.format(
+                                                                                  new Date(
+                                                                                      p.payment.paymentDate,
+                                                                                  ),
+                                                                              )
+                                                                            : "Adelanto de reserva"}
                                                                     </span>
                                                                 </div>
                                                                 <span
