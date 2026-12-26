@@ -10,6 +10,7 @@ import {
     CANCEL_TABLE_RESERVATION_WITH_DEPOSIT,
     CONFIRM_TABLE_RESERVATION,
     CONFIRM_TABLE_RESERVATION_WITH_DEPOSIT,
+    MARK_TABLE_RESERVATION_NO_SHOW,
     SEAT_TABLE_RESERVATION,
     UPDATE_TABLE_RESERVATION,
 } from "../../graphql/mutations";
@@ -477,7 +478,8 @@ type ReservedTableModalProps = {
     branchId: string;
     userId: string;
     onClose: () => void;
-    onCancelled: () => void;
+    /** Se canceló o se marcó que no asistió; recibe el aviso para mostrar. */
+    onCancelled: (message: string) => void;
     onEdited: () => void;
     onSeated: (operationId: string | number) => void;
     onNewReservation?: () => void;
@@ -499,7 +501,10 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
     const [cancelReason, setCancelReason] = useState("");
     const [error, setError] = useState<string | null>(null);
 
-    const [askDeposit, setAskDeposit] = useState(false);
+    /** Cierre que espera saber qué hacer con el adelanto. */
+    const [askDeposit, setAskDeposit] = useState<"cancel" | "noShow" | null>(
+        null,
+    );
     const [editing, setEditing] = useState(false);
 
     const [cancelReservation, { loading: cancellingPlain }] = useMutation(
@@ -508,6 +513,9 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
     const [cancelWithDeposit, { loading: cancellingDeposit }] = useMutation(
         CANCEL_TABLE_RESERVATION_WITH_DEPOSIT,
     );
+    const [markNoShow, { loading: markingNoShow }] = useMutation(
+        MARK_TABLE_RESERVATION_NO_SHOW,
+    );
     const cancelling = cancellingPlain || cancellingDeposit;
     const [seatReservation, { loading: seating }] = useMutation(
         SEAT_TABLE_RESERVATION,
@@ -515,7 +523,7 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
 
     useEffect(() => {
         setCancelReason("");
-        setAskDeposit(false);
+        setAskDeposit(null);
         setEditing(false);
         setError(null);
     }, [table.id]);
@@ -562,7 +570,10 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
         : null;
 
     /** `refundDeposit` solo se envía cuando el adelanto está en caja. */
-    const handleCancel = async (refundDeposit?: boolean) => {
+    const handleClose = async (
+        kind: "cancel" | "noShow",
+        refundDeposit?: boolean,
+    ) => {
         setError(null);
         const variables = {
             branchId,
@@ -572,20 +583,28 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
         };
         try {
             const result =
-                refundDeposit === undefined
-                    ? await cancelReservation({ variables })
-                    : await cancelWithDeposit({
+                kind === "noShow"
+                    ? await markNoShow({
                           variables: { ...variables, refundDeposit },
-                      });
+                      })
+                    : refundDeposit === undefined
+                      ? await cancelReservation({ variables })
+                      : await cancelWithDeposit({
+                            variables: { ...variables, refundDeposit },
+                        });
             const payload = result.data?.cancelTableReservation;
             if (!payload?.success) {
-                setError(payload?.message || "No se pudo cancelar");
+                setError(payload?.message || "No se pudo cerrar la reserva");
                 return;
             }
-            onCancelled();
+            onCancelled(
+                kind === "noShow"
+                    ? "Reserva marcada como no asistió"
+                    : "Reserva cancelada",
+            );
         } catch (err: unknown) {
             setError(
-                err instanceof Error ? err.message : "Error al cancelar reserva",
+                err instanceof Error ? err.message : "Error al cerrar la reserva",
             );
         }
     };
@@ -618,7 +637,11 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
         }
     };
 
-    const busy = cancelling || seating;
+    const busy = cancelling || markingNoShow || seating;
+    const isPast = new Date(res.scheduledAt).getTime() < Date.now();
+
+    const requestClose = (kind: "cancel" | "noShow") =>
+        depositPayment ? setAskDeposit(kind) : void handleClose(kind);
 
     return (
         <div className="fixed inset-0 z-[10050] flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-sm">
@@ -665,7 +688,7 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
                 </dl>
 
                 <label className="mt-4 block text-sm font-medium text-slate-600 dark:text-slate-400">
-                    Motivo cancelación (opcional)
+                    Motivo si se cancela o no asistió (opcional)
                     <input
                         className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
                         value={cancelReason}
@@ -711,15 +734,15 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
                     {askDeposit ? (
                         <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 dark:border-rose-900 dark:bg-rose-950/40">
                             <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">
-                                {cancelling
-                                    ? "Cancelando…"
-                                    : `¿Qué hacer con el adelanto de ${depositLabel}?`}
+                                {cancelling || markingNoShow
+                                    ? "Guardando…"
+                                    : `${askDeposit === "noShow" ? "No asistió. " : ""}¿Qué hacer con el adelanto de ${depositLabel}?`}
                             </p>
                             <div className="mt-2 flex gap-2">
                                 <button
                                     type="button"
                                     disabled={busy}
-                                    onClick={() => handleCancel(true)}
+                                    onClick={() => handleClose(askDeposit, true)}
                                     className="flex-1 rounded-lg bg-rose-600 py-2 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
                                 >
                                     Devolver ({depositMethodLabel})
@@ -727,7 +750,7 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
                                 <button
                                     type="button"
                                     disabled={busy}
-                                    onClick={() => handleCancel(false)}
+                                    onClick={() => handleClose(askDeposit, false)}
                                     className="flex-1 rounded-lg border border-rose-300 py-2 text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60 dark:border-rose-800 dark:text-rose-300 dark:hover:bg-rose-900/40"
                                 >
                                     Retener
@@ -735,18 +758,30 @@ export const ReservedTableModal: React.FC<ReservedTableModalProps> = ({
                             </div>
                         </div>
                     ) : (
-                        <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() =>
-                                depositPayment
-                                    ? setAskDeposit(true)
-                                    : handleCancel()
-                            }
-                            className="w-full rounded-xl border border-rose-200 bg-rose-50 py-3 text-sm font-semibold text-rose-700 hover:bg-rose-100 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
-                        >
-                            {cancelling ? "Cancelando…" : "Cancelar reserva"}
-                        </button>
+                        <div className="flex gap-2">
+                            {isPast && (
+                                <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => requestClose("noShow")}
+                                    className="flex-1 rounded-xl border border-amber-300 bg-amber-50 py-3 text-sm font-semibold text-amber-800 hover:bg-amber-100 disabled:opacity-60 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-300"
+                                >
+                                    {markingNoShow
+                                        ? "Guardando…"
+                                        : "No asistió"}
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => requestClose("cancel")}
+                                className="flex-1 rounded-xl border border-rose-200 bg-rose-50 py-3 text-sm font-semibold text-rose-700 hover:bg-rose-100 disabled:opacity-60 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+                            >
+                                {cancelling
+                                    ? "Cancelando…"
+                                    : "Cancelar reserva"}
+                            </button>
+                        </div>
                     )}
                     <button
                         type="button"

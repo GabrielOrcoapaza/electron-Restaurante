@@ -44,6 +44,7 @@ import ReportDriverDelivery from "../modules/reports/reportDriverDelivery";
 import ReportClientSales from "../modules/reports/reportClientSales";
 import ReportExpense from "../modules/reports/reportExpense";
 import ReportTip from "../modules/reports/reportTip";
+import ReportReservations from "../modules/reports/reportReservations";
 import ReportPurchase from "../modules/reports/reportPurchase";
 import Observation from "../modules/configuration/observation";
 import Subcategory from "../modules/configuration/subcategory";
@@ -310,6 +311,7 @@ const LayoutDashboardContent: React.FC = () => {
         | "expenses"
         | "tips"
         | "purchases"
+        | "reservations"
     >("sales");
     const [selectedCashTable, setSelectedCashTable] = useState<Table | null>(
         null,
@@ -946,6 +948,7 @@ const LayoutDashboardContent: React.FC = () => {
         hasPermission("cash.register_movements") ||
         hasPermission("reports.sales");
     const canSeeTipsReport = canSeeReports;
+    const canSeeReservationsReport = isAdmin || hasPermission("reports.sales");
     const canSeePurchaseReport =
         isAdmin ||
         hasPermission("purchases.manage") ||
@@ -1998,6 +2001,21 @@ const LayoutDashboardContent: React.FC = () => {
                                         Propinas
                                     </button>
                                 )}
+                                {canSeeReservationsReport && (
+                                    <button
+                                        onClick={() =>
+                                            setReportType("reservations")
+                                        }
+                                        className={`flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition-all duration-200 ${
+                                            reportType === "reservations"
+                                                ? "bg-blue-600 text-white"
+                                                : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                                        }`}
+                                    >
+                                        <span>📅</span>
+                                        Reservas
+                                    </button>
+                                )}
                             </div>
                             {reportType === "sales" ? (
                                 <ReportSale />
@@ -2013,6 +2031,8 @@ const LayoutDashboardContent: React.FC = () => {
                                 <ReportPurchase />
                             ) : reportType === "tips" ? (
                                 <ReportTip />
+                            ) : reportType === "reservations" ? (
+                                <ReportReservations />
                             ) : reportType === "drivers" ? (
                                 <ReportDriverDelivery />
                             ) : reportType === "clients" ? (

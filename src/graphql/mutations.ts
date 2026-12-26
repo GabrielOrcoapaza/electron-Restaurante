@@ -484,6 +484,29 @@ export const CANCEL_TABLE_RESERVATION_WITH_DEPOSIT = gql`
     }
 `;
 
+/** Cierra la reserva porque el cliente no llegó; refundDeposit solo si hay adelanto en caja. */
+export const MARK_TABLE_RESERVATION_NO_SHOW = gql`
+    mutation MarkTableReservationNoShow(
+        $branchId: ID!
+        $reservationId: ID!
+        $userId: ID!
+        $reason: String
+        $refundDeposit: Boolean
+    ) {
+        cancelTableReservation(
+            branchId: $branchId
+            reservationId: $reservationId
+            userId: $userId
+            reason: $reason
+            refundDeposit: $refundDeposit
+            noShow: true
+        ) {
+            success
+            message
+        }
+    }
+`;
+
 export const SEAT_TABLE_RESERVATION = gql`
     mutation SeatTableReservation(
         $branchId: ID!

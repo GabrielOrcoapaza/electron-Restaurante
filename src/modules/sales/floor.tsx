@@ -1474,10 +1474,10 @@ const Floor: React.FC<FloorProps> = ({
                                       setShowConfirmReservationModal(true);
                                   }
                         }
-                        onCancelled={async () => {
+                        onCancelled={async (message) => {
                             setShowReservedTableModal(false);
                             setSelectedTable(null);
-                            showToast("Reserva cancelada", "success");
+                            showToast(message, "success");
                             reloadReservations();
                             await refetchTablesFromServer();
                         }}

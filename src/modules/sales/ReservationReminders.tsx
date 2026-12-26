@@ -332,7 +332,7 @@ const ReservationReminders: React.FC<ReservationRemindersProps> = ({
                                     className="flex-1 rounded-lg border border-slate-300 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
                                 >
                                     {stage === "late"
-                                        ? "Ver o cancelar"
+                                        ? "Ver o cerrar"
                                         : "Ver reserva"}
                                 </button>
                             </div>
@@ -360,7 +360,7 @@ const ReservationReminders: React.FC<ReservationRemindersProps> = ({
                     userId={userId}
                     seatLabel="Cliente llegó"
                     onClose={() => setSelected(null)}
-                    onCancelled={() => afterChange("Reserva cancelada")}
+                    onCancelled={afterChange}
                     onEdited={() => afterChange("Reserva actualizada")}
                     onSeated={() => afterChange(seatedMessage(selected))}
                 />

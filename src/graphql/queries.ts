@@ -391,6 +391,66 @@ export const GET_CONFIRMED_RESERVATIONS = gql`
     }
 `;
 
+export const GET_RESERVATION_HISTORY = gql`
+    query GetReservationHistory(
+        $branchId: ID!
+        $startDate: Date!
+        $endDate: Date!
+        $status: String
+        $search: String
+        $page: Int
+        $pageSize: Int
+    ) {
+        reservationHistory(
+            branchId: $branchId
+            startDate: $startDate
+            endDate: $endDate
+            status: $status
+            search: $search
+            page: $page
+            pageSize: $pageSize
+        ) {
+            totalCount
+            summary {
+                total
+                confirmed
+                unclosed
+                seated
+                cancelled
+                noShow
+                depositReceived
+                depositApplied
+                depositRefunded
+                depositRetained
+                depositHeld
+            }
+            items {
+                id
+                status
+                scheduledAt
+                tableName
+                floorName
+                guestName
+                guestPhone
+                guestCount
+                notes
+                createdAt
+                createdByName
+                closedAt
+                closedByName
+                closeReason
+                orderNumber
+                documents
+                depositStatus
+                depositMethod
+                depositAmount
+                depositApplied
+                depositRefunded
+            }
+        }
+    }
+`;
+
 export const GET_TABLES_BY_FLOOR = gql`
     query GetTablesByFloor($floorId: ID!) {
         tablesByFloor(floorId: $floorId) {
