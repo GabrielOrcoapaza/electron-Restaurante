@@ -1,6 +1,7 @@
 import {
     ApolloClient,
     InMemoryCache,
+    defaultDataIdFromObject,
     createHttpLink,
     split,
     from,
@@ -137,7 +138,18 @@ const splitLink = split(
 
 export const client = new ApolloClient({
     link: splitLink,
-    cache: new InMemoryCache(),
+    cache: new InMemoryCache({
+        typePolicies: {
+            ProductType: {
+                // Todos los misceláneos comparten producto pero cada línea trae su nombre:
+                // con la clave normal, el último nombre leído reemplazaría a los demás.
+                keyFields: (product, context) =>
+                    product.code === "MISCELANEO"
+                        ? false
+                        : defaultDataIdFromObject(product, context),
+            },
+        },
+    }),
     devtools: { enabled: false },
     defaultOptions: {
         watchQuery: {

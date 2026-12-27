@@ -2511,6 +2511,19 @@ export const CREATE_SALE_CARRY_OUT = gql`
     }
 `;
 
+/** Producto de sistema para vender algo fuera de carta (el nombre y el precio van en cada línea). */
+export const GET_OR_CREATE_MISC_PRODUCT = gql`
+    mutation GetOrCreateMiscProduct($branchId: ID!) {
+        getOrCreateMiscProduct(branchId: $branchId) {
+            success
+            message
+            product {
+                id
+            }
+        }
+    }
+`;
+
 /** Obtiene (o crea si no existe) el producto de servicio "Delivery" de la sede, para agregarlo al carrito con el costo de envío. */
 export const GET_OR_CREATE_DELIVERY_PRODUCT = gql`
     mutation GetOrCreateDeliveryProduct($branchId: ID!) {

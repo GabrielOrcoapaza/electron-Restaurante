@@ -2,7 +2,18 @@ export type ProductStockInfo = {
     productType?: string | null;
     managesStock?: boolean | null;
     currentStock?: number | null;
+    stockMin?: number | null;
 };
+
+/** Desde cuántas unidades se avisa si no hay stock mínimo. Mismo valor en el backend. */
+export const DEFAULT_LOW_STOCK_LIMIT = 10;
+
+/** Quedan pocas unidades (o ninguna) de un producto que controla stock. */
+export function isLowStock(p: ProductStockInfo): boolean {
+    if (!shouldShowProductStock(p)) return false;
+    const min = Number(p.stockMin ?? 0);
+    return Number(p.currentStock ?? 0) <= (min > 0 ? min : DEFAULT_LOW_STOCK_LIMIT);
+}
 
 /** Muestra stock solo si el producto maneja inventario (managesStock). */
 export function shouldShowProductStock(p: ProductStockInfo): boolean {
@@ -21,6 +32,11 @@ export function formatProductStockQty(
 
 export function productStockLabel(p: ProductStockInfo): string | null {
     if (!shouldShowProductStock(p)) return null;
+    if (isLowStock(p)) {
+        const stock = Number(p.currentStock ?? 0);
+        if (stock <= 0) return "Agotado";
+        return `${stock === 1 ? "Queda" : "Quedan"} ${formatProductStockQty(stock)}`;
+    }
     return `Cant: ${formatProductStockQty(p.currentStock)}`;
 }
 

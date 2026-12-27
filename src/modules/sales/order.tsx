@@ -50,6 +50,7 @@ import ModalObservation from "./modalObservation";
 import CategoryIcon from "../../components/CategoryIcon";
 import { ComboSelectorModal } from "../../components/ComboSelectorModal";
 import ConfirmModal from "../../components/ConfirmModal";
+import MiscItemModal, { type MiscItem } from "../../components/MiscItemModal";
 import VirtualKeyboard from "../../components/VirtualKeyboard";
 import {
     useTableSessionLock,
@@ -71,7 +72,10 @@ import {
     canQuickAddCombo,
     isQuickAddCombo,
 } from "../../utils/comboQuickAdd";
-import { productStockLabel } from "../../utils/productStockDisplay";
+import {
+    isLowStock,
+    productStockLabel,
+} from "../../utils/productStockDisplay";
 import {
     buildCartStockUsage,
     canAddComboQuantity,
@@ -114,6 +118,9 @@ type OrderItem = {
     // NUEVO: solo para productos tipo PROMOTION (combo)
     isCombo?: boolean;
     comboComponents?: any[];
+    // Solo misceláneos (fuera de carta)
+    customName?: string;
+    kitchenCategoryId?: string | null;
 };
 
 const GIFT_ITEM_ID = "gift-item-unique-id";
@@ -435,6 +442,7 @@ const Order: React.FC<OrderProps> = ({
         string | null
     >(null);
     const [searchTerm, setSearchTerm] = useState<string>("");
+    const [showMiscModal, setShowMiscModal] = useState(false);
     /** Ver todos los productos de la sucursal (botón Todo) sin navegar categorías. */
     const [catalogShowAll, setCatalogShowAll] = useState(false);
     const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
@@ -1061,6 +1069,8 @@ const Order: React.FC<OrderProps> = ({
                     enrichedProduct.currentStock =
                         detail.product.currentStock ??
                         enrichedProduct.currentStock;
+                    enrichedProduct.stockMin =
+                        detail.product.stockMin ?? enrichedProduct.stockMin;
                     enrichedProduct.managesStock =
                         detail.product.managesStock ??
                         enrichedProduct.managesStock;
@@ -1430,6 +1440,24 @@ const Order: React.FC<OrderProps> = ({
         if (!productIdToAdd) {
             setSelectedProduct(null);
         }
+    };
+
+    // Misceláneo: siempre en su propia línea y sin `product`, así no entra en promociones
+    const handleAddMisc = (misc: MiscItem) => {
+        const newItem: OrderItem = {
+            id: `misc-${Date.now()}`,
+            productId: misc.productId,
+            name: misc.name,
+            price: misc.price,
+            quantity: misc.quantity,
+            total: misc.price * misc.quantity,
+            isNew: true,
+            notes: "",
+            customName: misc.name,
+            kitchenCategoryId: misc.kitchenCategoryId,
+        };
+        commitOrderItems([...orderItems, newItem]);
+        setLastAddedItemId(newItem.id);
     };
 
     // Función para cambiar cantidad de un ítem
@@ -1805,6 +1833,8 @@ const Order: React.FC<OrderProps> = ({
                                       quantity: comp.quantity,
                                   }))
                                 : undefined,
+                        customName: item.customName,
+                        kitchenCategoryId: item.kitchenCategoryId ?? undefined,
                         notes,
                     };
                 });
@@ -1957,6 +1987,8 @@ const Order: React.FC<OrderProps> = ({
                                   quantity: comp.quantity,
                               }))
                             : undefined,
+                    customName: item.customName,
+                    kitchenCategoryId: item.kitchenCategoryId ?? undefined,
                     notes,
                 };
             });
@@ -2631,6 +2663,27 @@ const Order: React.FC<OrderProps> = ({
                                     >
                                         Combos
                                     </button>
+                                    {hasPermission("orders.sell_misc") && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (
+                                                    isCashOpeningBlocked &&
+                                                    !isExistingOrder
+                                                ) {
+                                                    showToast(
+                                                        cashOpeningBlockedMessage,
+                                                        "warning",
+                                                    );
+                                                    return;
+                                                }
+                                                setShowMiscModal(true);
+                                            }}
+                                            className="shrink-0 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm font-semibold text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+                                        >
+                                            Misceláneo
+                                        </button>
+                                    )}
                                     <div className="relative min-w-[12rem] flex-1">
                                         <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-lg opacity-60">
                                             🔎
@@ -3083,7 +3136,13 @@ const Order: React.FC<OrderProps> = ({
                                                                     product,
                                                                 ) && (
                                                                     <div
-                                                                        className="text-[0.65rem] font-semibold text-slate-500 dark:text-slate-400 md:text-xs"
+                                                                        className={`text-[0.65rem] md:text-xs ${
+                                                                            isLowStock(
+                                                                                product,
+                                                                            )
+                                                                                ? "font-bold text-amber-700 dark:text-amber-400"
+                                                                                : "font-semibold text-slate-500 dark:text-slate-400"
+                                                                        }`}
                                                                         style={{
                                                                             marginBottom:
                                                                                 "0.2rem",
@@ -4191,6 +4250,15 @@ const Order: React.FC<OrderProps> = ({
                         void handleSaveOrder("PROCESSING", false);
                     }}
                 />
+
+                {showMiscModal && companyData?.branch?.id && (
+                    <MiscItemModal
+                        branchId={companyData.branch.id}
+                        categories={categories}
+                        onAdd={handleAddMisc}
+                        onClose={() => setShowMiscModal(false)}
+                    />
+                )}
 
                 {/* NUEVO: Modal de selección de combos */}
                 {showComboModal && companyData?.branch?.id && (

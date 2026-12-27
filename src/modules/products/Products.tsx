@@ -5,6 +5,7 @@ import CreateProduct from "./createProduct";
 import EditProduct from "./editProduct";
 import ListProduct from "./listProduct";
 import ImportCatalogModal from "./ImportCatalogModal";
+import StockAlertBanner from "../../components/StockAlertBanner";
 
 interface Product {
     id: string;
@@ -216,6 +217,13 @@ const Products: React.FC = () => {
                             + Nuevo Producto
                         </button>
                     </div>
+                </div>
+
+                <div className="my-3 empty:hidden">
+                    <StockAlertBanner
+                        branchId={branchId}
+                        refreshKey={refreshKey}
+                    />
                 </div>
 
                 {/* Lista de productos */}

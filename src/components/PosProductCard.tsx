@@ -12,6 +12,8 @@ export type PosProductCardProps = {
     imageUrl?: string;
     quantity: number;
     badge?: string;
+    /** Aviso de pocas unidades, p. ej. "Quedan 3". */
+    stockWarning?: string;
     disabled?: boolean;
     onAdd: () => void;
     onRemove: () => void;
@@ -23,6 +25,7 @@ export const PosProductCard: React.FC<PosProductCardProps> = ({
     imageUrl,
     quantity,
     badge,
+    stockWarning,
     disabled,
     onAdd,
     onRemove,
@@ -94,6 +97,11 @@ export const PosProductCard: React.FC<PosProductCardProps> = ({
                 <p className="line-clamp-2 text-[10px] font-semibold uppercase leading-tight text-slate-800 dark:text-slate-100">
                     {name}
                 </p>
+                {stockWarning && (
+                    <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                        {stockWarning}
+                    </p>
+                )}
                 <p className="mt-auto text-sm font-bold text-slate-900 dark:text-slate-100">
                     {currencyFormatter.format(price)}
                 </p>

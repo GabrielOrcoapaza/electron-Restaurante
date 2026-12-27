@@ -180,6 +180,7 @@ const OPERATION_DETAIL_FIELDS = `
         salePrice
         subcategoryId
         currentStock
+        stockMin
         managesStock
         unitMeasure
     }
@@ -630,6 +631,7 @@ export const GET_PRODUCTS_BY_CATEGORY = gql`
             productType
             isActive
             currentStock
+            stockMin
             managesStock
             subcategoryId
             subcategory {
@@ -1925,6 +1927,54 @@ export const GET_SOLD_PRODUCTS_REPORT = gql`
     }
 `;
 
+// Platos y bebidas con control de stock agotados o por agotarse
+export const GET_MENU_STOCK_ALERTS = gql`
+    query GetMenuStockAlerts($branchId: ID!) {
+        menuStockAlerts(branchId: $branchId) {
+            id
+            code
+            name
+            currentStock
+        }
+    }
+`;
+
+// Historial de cambios en el stock de un plato
+export const GET_DISH_STOCK_HISTORY = gql`
+    query GetDishStockHistory($productId: ID!, $limit: Int, $offset: Int) {
+        dishStockHistory(productId: $productId, limit: $limit, offset: $offset) {
+            totalCount
+            items {
+                id
+                date
+                changeType
+                description
+                previousStock
+                newStock
+                order
+                userName
+            }
+        }
+    }
+`;
+
+// Detalle de misceláneos (ventas fuera de carta)
+export const GET_MISC_SALES = gql`
+    query GetMiscSales($branchId: ID!, $startDate: Date!, $endDate: Date!) {
+        miscSales(branchId: $branchId, startDate: $startDate, endDate: $endDate) {
+            id
+            date
+            order
+            name
+            quantity
+            unitPrice
+            total
+            createdByName
+            kitchenCategoryName
+        }
+    }
+`;
+
 // Reporte de compras (operaciones + productos agregados)
 export const GET_PURCHASES_REPORT = gql`
     query GetPurchasesReport(
@@ -2458,6 +2508,7 @@ export const GET_ACTIVE_COMBOS = gql`
                         productType
                         isActive
                         currentStock
+                        stockMin
                         managesStock
                         subcategoryId
                         subcategory {
@@ -2574,6 +2625,7 @@ export const GET_PROMOTIONS_BY_BRANCH = gql`
                     salePrice
                     isActive
                     currentStock
+                    stockMin
                     managesStock
                 }
             }
@@ -2635,6 +2687,7 @@ export const GET_PROMOTION_BY_ID = gql`
                     salePrice
                     isActive
                     currentStock
+                    stockMin
                     managesStock
                 }
             }

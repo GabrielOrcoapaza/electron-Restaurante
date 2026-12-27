@@ -7,6 +7,7 @@ import { formatLocalDateYYYYMMDD } from '../../utils/localDateTime';
 import ReportExportExcelButton from '../../components/ReportExportExcelButton';
 import { useToast } from '../../context/ToastContext';
 import { downloadProductsSoldReport } from './reportExcelExports';
+import ReportMiscSales from './reportMiscSales';
 
 export interface SoldProductItem {
   code: string;
@@ -369,6 +370,10 @@ const ReportsProductsSold: React.FC = () => {
                 )}
             </div>
         </div>
+
+        {!byCashOpening && !productId && startDate && endDate && (
+            <ReportMiscSales branchId={branchId} startDate={startDate} endDate={endDate} />
+        )}
 
         {error && (
             <div className="rounded-2xl border border-rose-100 bg-rose-50 p-4 text-sm font-bold text-rose-600 dark:border-rose-900/30 dark:bg-rose-900/10">

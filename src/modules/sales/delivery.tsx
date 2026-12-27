@@ -54,7 +54,10 @@ import {
     type CartLine,
 } from "../../utils/promotionUtils";
 import type { ComboProduct, IPromotion } from "../../types/promotions";
-import { productStockLabel } from "../../utils/productStockDisplay";
+import {
+    isLowStock,
+    productStockLabel,
+} from "../../utils/productStockDisplay";
 import { getFullImageUrl } from "../../utils/getFullImageUrl";
 import {
     buildCartStockUsage,
@@ -65,6 +68,7 @@ import {
     isStockWarningMessage,
 } from "../../utils/operationStock";
 import { ComboSelectorModal } from "../../components/ComboSelectorModal";
+import MiscItemModal, { type MiscItem } from "../../components/MiscItemModal";
 import { invokeLocalIssuedDocumentPrint } from "../../utils/localDocumentPrint";
 import {
     findSaleDocumentBySlot,
@@ -101,6 +105,9 @@ type CartItem = {
     comboComponents?: any[];
     originalPrice?: number;
     manualPriceEdited?: boolean;
+    // Solo misceláneos (fuera de carta)
+    customName?: string;
+    kitchenCategoryId?: string | null;
 };
 
 // Tipo para cliente
@@ -405,6 +412,7 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
         string | null
     >(null);
     const [searchTerm, setSearchTerm] = useState<string>("");
+    const [showMiscModal, setShowMiscModal] = useState(false);
     const [searchByCodeOnly, setSearchByCodeOnly] = useState<boolean>(false);
     const [selectedProduct, setSelectedProduct] = useState<string | null>(null);
     const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -1075,6 +1083,29 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
         setPendingComboProduct(null);
     };
 
+    // Misceláneo: siempre en su propia línea y sin `product`, así no entra en promociones
+    const handleAddMisc = (misc: MiscItem) => {
+        if (showCheckout) setShowCheckout(false);
+        commitCartItems([
+            ...cartItems,
+            {
+                id: `misc-${Date.now()}`,
+                productId: misc.productId,
+                name: misc.name,
+                price: misc.price,
+                originalPrice: misc.price,
+                quantity: misc.quantity,
+                total: roundMoney2(misc.price * misc.quantity),
+                notes: "",
+                discount: 0,
+                promotionName: null,
+                manualPriceEdited: false,
+                customName: misc.name,
+                kitchenCategoryId: misc.kitchenCategoryId,
+            },
+        ]);
+    };
+
     const handleComboGridClick = (combo: ComboProduct) => {
         if (showCheckout) setShowCheckout(false);
 
@@ -1462,6 +1493,8 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
                     unitPrice,
                     notes,
                     isManualPrice: Boolean(item.manualPriceEdited),
+                    customName: item.customName,
+                    kitchenCategoryId: item.kitchenCategoryId ?? undefined,
                     promoInfo:
                         item.promotionName || (item.discount ?? 0) > 0
                             ? JSON.stringify({
@@ -1995,6 +2028,15 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
                     >
                         Combos
                     </button>
+                    {hasPermission("orders.sell_misc") && (
+                        <button
+                            type="button"
+                            onClick={() => setShowMiscModal(true)}
+                            className="shrink-0 rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-[11px] font-semibold text-slate-600 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                        >
+                            Misceláneo
+                        </button>
+                    )}
                 </div>
 
                 {giftMessage && (
@@ -2184,6 +2226,12 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
                                         badge={
                                             promoBadge
                                                 ? promotionBadgeLabel(promoBadge)
+                                                : undefined
+                                        }
+                                        stockWarning={
+                                            isLowStock(product)
+                                                ? (productStockLabel(product) ??
+                                                  undefined)
                                                 : undefined
                                         }
                                         disabled={outOfStock}
@@ -2894,6 +2942,15 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
                         />
                     );
                 })()}
+
+            {showMiscModal && companyData?.branch?.id && (
+                <MiscItemModal
+                    branchId={companyData.branch.id}
+                    categories={categories}
+                    onAdd={handleAddMisc}
+                    onClose={() => setShowMiscModal(false)}
+                />
+            )}
 
             {/* Modal de selección de combos */}
             {showComboModal && companyData?.branch?.id && (

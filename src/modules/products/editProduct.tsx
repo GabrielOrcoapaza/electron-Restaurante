@@ -6,6 +6,7 @@ import { ComboPromotionLinkField } from "../../components/ComboPromotionLinkFiel
 import { useAuth } from "../../hooks/useAuth";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useToast } from "../../context/ToastContext";
+import StockHistoryModal from "./StockHistoryModal";
 import {
     PRODUCT_UNIT_MEASURE_OPTIONS,
     normalizeProductUnitMeasure,
@@ -165,6 +166,7 @@ const EditProduct: React.FC<EditProductProps> = ({
     const [imageRemoved, setImageRemoved] = useState(false);
     const imageInputRef = useRef<HTMLInputElement>(null);
     const { showToast } = useToast();
+    const [showStockHistory, setShowStockHistory] = useState(false);
 
     const existingImageUrl =
         product.image && !imageRemoved
@@ -1085,6 +1087,24 @@ const EditProduct: React.FC<EditProductProps> = ({
                             </div>
                         )}
 
+                        {productTypeHasStockFields(formData.productType) && (
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+                                <span>
+                                    Se avisa al llegar al stock mínimo, o a 10
+                                    unidades si está en 0.
+                                </span>
+                                {product.productType === "DISH" && (
+                                    <button
+                                        type="button"
+                                        onClick={() => setShowStockHistory(true)}
+                                        className="font-semibold text-indigo-600 underline underline-offset-2 dark:text-indigo-300"
+                                    >
+                                        Ver historial de stock
+                                    </button>
+                                )}
+                            </div>
+                        )}
+
                         {/* Estado Activo */}
                         <div>
                             <label
@@ -1154,6 +1174,13 @@ const EditProduct: React.FC<EditProductProps> = ({
                     </div>
                 </form>
             </div>
+            {showStockHistory && (
+                <StockHistoryModal
+                    productId={product.id}
+                    productName={product.name}
+                    onClose={() => setShowStockHistory(false)}
+                />
+            )}
         </div>
     );
 };

@@ -9,6 +9,7 @@ import { useQuery, useApolloClient } from "@apollo/client";
 import { useAuth } from "../../hooks/useAuth";
 import { useResponsive } from "../../hooks/useResponsive";
 import { useUserPermissions } from "../../hooks/useUserPermissions";
+import StockAlertBanner from "../../components/StockAlertBanner";
 import { useWebSocket } from "../../context/WebSocketContext";
 import { useToast } from "../../context/ToastContext";
 import type { BranchReservation, Table } from "../../types/table";
@@ -887,6 +888,14 @@ const Floor: React.FC<FloorProps> = ({
 
     return (
         <div className="flex h-full w-full flex-col overflow-hidden p-6">
+            {companyData?.branch?.id && hasPermission("products.view") && (
+                <div className="mb-3 flex-shrink-0 empty:hidden">
+                    <StockAlertBanner
+                        branchId={companyData.branch.id}
+                        dismissible
+                    />
+                </div>
+            )}
             {/* Sección pisos */}
             <div className="flex-shrink-0 rounded-2xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-950">
                 {activeFloors.length === 0 ? (

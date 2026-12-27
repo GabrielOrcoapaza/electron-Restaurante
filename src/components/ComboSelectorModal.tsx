@@ -52,6 +52,7 @@ type ComboListProduct = {
     isActive?: boolean;
     managesStock?: boolean | null;
     currentStock?: number | null;
+    stockMin?: number | null;
     productType?: string | null;
 };
 
