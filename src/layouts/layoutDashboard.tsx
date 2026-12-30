@@ -59,6 +59,7 @@ import Delivery from "../modules/sales/delivery";
 import BranchSettings from "../modules/branch/BranchSettings";
 import CompanyDashboard from "../modules/dashboard/CompanyDashboard";
 import SupportElevationControl from "../modules/support/SupportElevationControl";
+import YapeInboxButton from "../components/YapeInboxButton";
 import SupportMfaControl from "../modules/support/SupportMfaControl";
 import AssistantChat from "../modules/assistant/AssistantChat";
 import { GET_MY_UNREAD_MESSAGES } from "../graphql/queries";
@@ -1378,6 +1379,7 @@ const LayoutDashboardContent: React.FC = () => {
                     {/* Sección Derecha: Internet Status, Dark Mode, Usuario + Notificaciones */}
                     <div className="flex shrink-0 flex-wrap items-center justify-end gap-3">
                         <AssistantChat triggerMode="header" />
+                        <YapeInboxButton key={companyData?.branch?.id} />
                         {/* Internet Status */}
                         <div
                             className="relative"

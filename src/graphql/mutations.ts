@@ -3723,3 +3723,21 @@ export const UNLINK_MASTER_INGREDIENT_FROM_CONGLOMERATE = gql`
         }
     }
 `;
+
+export const DISMISS_YAPE_RECEIPT = gql`
+    mutation DismissYapeReceipt($receiptId: ID!, $dismissed: Boolean) {
+        dismissYapeReceipt(receiptId: $receiptId, dismissed: $dismissed) {
+            success
+            message
+        }
+    }
+`;
+
+export const UNLINK_YAPE_DEVICE = gql`
+    mutation UnlinkYapeDevice($deviceId: ID!) {
+        unlinkYapeDevice(deviceId: $deviceId) {
+            success
+            message
+        }
+    }
+`;

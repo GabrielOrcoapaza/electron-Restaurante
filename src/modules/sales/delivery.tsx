@@ -42,6 +42,12 @@ import PayDeliveryCheckout, {
 } from "./payDelivery";
 import { PosProductCard } from "../../components/PosProductCard";
 import {
+    applyReceiptToRow,
+    receiptIdOf,
+    trimRowsToDue,
+    type YapeReceipt,
+} from "../../utils/yape";
+import {
     formatLocalDateYYYYMMDD,
     formatLocalTimeHHMMSS,
     formatInstantISO,
@@ -1348,6 +1354,12 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
         );
     };
 
+    const pickDeliveryYape = (id: string, receipt: YapeReceipt | null) => {
+        setPaymentLines((prev) =>
+            applyReceiptToRow(prev, id, receipt, roundMoney2(cartTotal)),
+        );
+    };
+
     useEffect(() => {
         if (!showCheckout) return;
         setPaymentLines([
@@ -1548,6 +1560,7 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
                 paymentDate: string;
                 notes: string | null;
                 referenceNumber?: string | null;
+                yapeReceiptId?: string;
             }>;
 
             if (cleanCartTotal <= 0.01) {
@@ -1564,8 +1577,16 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
                         referenceNumber: null,
                     },
                 ];
-            } else if (Math.abs(paymentsSumRounded - cleanCartTotal) <= 0.01) {
-                paymentsPayload = paymentLines
+            } else if (
+                Math.abs(paymentsSumRounded - cleanCartTotal) <= 0.01 ||
+                paymentLines.some(receiptIdOf)
+            ) {
+                // Con yapeos elegidos y vuelto, cada pago conserva su monto
+                paymentsPayload = (
+                    Math.abs(paymentsSumRounded - cleanCartTotal) <= 0.01
+                        ? paymentLines
+                        : trimRowsToDue(paymentLines, cleanCartTotal)
+                )
                     .filter((p) => Number(p.amount) > 0)
                     .map((p) => ({
                         cashRegisterId: selectedCashRegister,
@@ -1578,6 +1599,7 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
                         notes: null,
                         referenceNumber:
                             (p.referenceNumber || "").trim() || null,
+                        ...(receiptIdOf(p) && { yapeReceiptId: receiptIdOf(p)! }),
                     }));
             } else {
                 const first = paymentLines.find((p) => Number(p.amount) > 0);
@@ -2896,6 +2918,7 @@ const Delivery: React.FC<{ onGoToCashRegister?: () => void }> = ({
                             onAddPayment={addDeliveryPayment}
                             onRemovePayment={removeDeliveryPayment}
                             onUpdatePayment={updateDeliveryPayment}
+                            onPickYape={pickDeliveryYape}
                             canAddPayment={canAddDeliveryPayment}
                             paymentsCoverDebt={paymentsCoverDebt}
                             totalPaymentsAmount={totalPaymentsAmount}

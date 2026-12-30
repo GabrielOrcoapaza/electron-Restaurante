@@ -9,6 +9,8 @@ import { useAuth } from "../../hooks/useAuth";
 import { useUserPermissions } from "../../hooks/useUserPermissions";
 import { useWebSocket } from "../../context/WebSocketContext";
 import { useToast } from "../../context/ToastContext";
+import YapeReceiptPicker from "../../components/YapeReceiptPicker";
+import { applyReceiptToRow, receiptIdOf, trimRowsToDue } from "../../utils/yape";
 import { useResponsive } from "../../hooks/useResponsive";
 import {
     getBranchIgvPercentage,
@@ -274,6 +276,7 @@ const CashPay: React.FC<CashPayProps> = ({
         method: string;
         amount: number;
         referenceNumber: string;
+        yapeReceiptId?: string | null;
     };
     const [payments, setPayments] = useState<Payment[]>([
         { id: "1", method: "CASH", amount: 0, referenceNumber: "" },
@@ -1001,8 +1004,8 @@ const CashPay: React.FC<CashPayProps> = ({
         setPayments((prev) =>
             prev.map((p, i) =>
                 i === 0
-                    ? { ...p, amount: roundMoney2(amountDueNow) }
-                    : { ...p, amount: 0 },
+                    ? { ...p, amount: roundMoney2(amountDueNow), yapeReceiptId: null }
+                    : { ...p, amount: 0, yapeReceiptId: null },
             ),
         );
     }, [amountDueNow]);
@@ -1943,6 +1946,7 @@ const CashPay: React.FC<CashPayProps> = ({
                 paymentDate: string;
                 dueDate: null;
                 referenceNumber: string | null;
+                yapeReceiptId?: string;
                 notes: null;
             }>;
             if (
@@ -1972,10 +1976,16 @@ const CashPay: React.FC<CashPayProps> = ({
                     },
                 ];
             } else if (
-                Math.abs(totalPaymentsAmount - amountDueAtPay) <= 0.01
+                Math.abs(totalPaymentsAmount - amountDueAtPay) <= 0.01 ||
+                payments.some(receiptIdOf)
             ) {
-                // Monto exacto: usar los pagos tal cual
-                paymentsToSend = payments
+                // Monto exacto: usar los pagos tal cual. Con yapeos elegidos y vuelto, cada pago
+                // conserva su monto y el vuelto se descuenta del efectivo.
+                paymentsToSend = (
+                    Math.abs(totalPaymentsAmount - amountDueAtPay) <= 0.01
+                        ? payments
+                        : trimRowsToDue(payments, amountDueAtPay)
+                )
                     .filter((p) => Number(p.amount) > 0)
                     .map((p) => ({
                         cashRegisterId: cashRegisterIdToUse,
@@ -1989,6 +1999,7 @@ const CashPay: React.FC<CashPayProps> = ({
                         referenceNumber: paymentMethodSendsReference(p.method)
                             ? p.referenceNumber || null
                             : null,
+                        ...(receiptIdOf(p) && { yapeReceiptId: receiptIdOf(p)! }),
                         notes: null,
                     }));
             } else {
@@ -4267,6 +4278,28 @@ const CashPay: React.FC<CashPayProps> = ({
                                             )
                                         }
                                         className="mt-2 w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100"
+                                    />
+                                )}
+                                {p.method === "YAPE" && (
+                                    <YapeReceiptPicker
+                                        amount={Number(p.amount) || 0}
+                                        selectedId={p.yapeReceiptId}
+                                        takenIds={payments.flatMap((o) =>
+                                            o.id !== p.id && o.yapeReceiptId
+                                                ? [o.yapeReceiptId]
+                                                : [],
+                                        )}
+                                        disabled={isProcessing}
+                                        onPick={(receipt) =>
+                                            setPayments((prev) =>
+                                                applyReceiptToRow(
+                                                    prev,
+                                                    p.id,
+                                                    receipt,
+                                                    amountDueNow,
+                                                ),
+                                            )
+                                        }
                                     />
                                 )}
                             </div>

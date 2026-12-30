@@ -3,6 +3,8 @@ import ClientSearchBar, {
     type EditClientForModal,
 } from '../../components/ClientSearchBar';
 import ConfirmModal from '../../components/ConfirmModal';
+import YapeReceiptPicker from '../../components/YapeReceiptPicker';
+import type { YapeReceipt } from '../../utils/yape';
 import {
     findSaleDocumentBySlot,
     saleDocumentSlotFromDoc,
@@ -23,6 +25,7 @@ export type DeliveryPaymentLine = {
     method: string;
     amount: number;
     referenceNumber: string;
+    yapeReceiptId?: string | null;
 };
 
 /** Coincide con métodos del backend / cashPay. */
@@ -111,6 +114,7 @@ export type PayDeliveryCheckoutProps = {
         field: keyof DeliveryPaymentLine,
         value: string | number,
     ) => void;
+    onPickYape: (id: string, receipt: YapeReceipt | null) => void;
     canAddPayment: boolean;
     paymentsCoverDebt: boolean;
     totalPaymentsAmount: number;
@@ -175,6 +179,7 @@ const PayDeliveryCheckout: React.FC<PayDeliveryCheckoutProps> = ({
     onAddPayment,
     onRemovePayment,
     onUpdatePayment,
+    onPickYape,
     canAddPayment,
     paymentsCoverDebt,
     totalPaymentsAmount,
@@ -436,6 +441,16 @@ const PayDeliveryCheckout: React.FC<PayDeliveryCheckoutProps> = ({
                                             disabled={isSaving}
                                             placeholder="Nº operación / referencia"
                                             className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-indigo-500 dark:border-slate-600 dark:bg-slate-950 dark:text-slate-100"
+                                        />
+                                    )}
+                                    {p.method === 'YAPE' && (
+                                        <YapeReceiptPicker
+                                            amount={Number(p.amount) || 0}
+                                            selectedId={p.yapeReceiptId}
+                                            takenIds={paymentLines.flatMap((o) =>
+                                                o.id !== p.id && o.yapeReceiptId ? [o.yapeReceiptId] : [])}
+                                            disabled={isSaving}
+                                            onPick={(receipt) => onPickYape(p.id, receipt)}
                                         />
                                     )}
                                 </div>
