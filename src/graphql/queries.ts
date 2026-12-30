@@ -3738,6 +3738,19 @@ export const GET_COMPANY_DASHBOARD = gql`
 `;
 
 // Celulares vinculados y yapeos de las últimas 24 horas
+export const GET_YAPE_LINKABLE_PAYMENTS = gql`
+    query GetYapeLinkablePayments($receiptId: ID!) {
+        yapeLinkablePayments(receiptId: $receiptId) {
+            id
+            amount
+            paidAt
+            place
+            order
+            document
+        }
+    }
+`;
+
 export const GET_YAPE_INBOX = gql`
     query GetYapeInbox($branchId: ID!) {
         yapeInbox(branchId: $branchId) {

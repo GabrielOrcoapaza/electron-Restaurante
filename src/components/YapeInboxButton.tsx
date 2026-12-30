@@ -9,6 +9,7 @@ import { useYapeInbox } from "../hooks/useYapeInbox";
 import { useToast } from "../context/ToastContext";
 import { playReservationChime } from "../utils/reservationChime";
 import ConfirmModal from "./ConfirmModal";
+import YapeLinkSaleModal from "./YapeLinkSaleModal";
 import {
     formatAgo,
     formatSoles,
@@ -25,6 +26,7 @@ const YapeInboxButton: React.FC = () => {
     const { showToast } = useToast();
     const [open, setOpen] = useState(false);
     const [deviceToUnlink, setDeviceToUnlink] = useState<YapeDevice | null>(null);
+    const [receiptToLink, setReceiptToLink] = useState<YapeReceipt | null>(null);
     const containerRef = useRef<HTMLDivElement>(null);
     const knownIdsRef = useRef<Set<string> | null>(null);
     const [dismissReceipt] = useMutation(DISMISS_YAPE_RECEIPT);
@@ -116,6 +118,16 @@ const YapeInboxButton: React.FC = () => {
             <span className="shrink-0 text-sm font-extrabold text-slate-900 dark:text-white">
                 {formatSoles(r.amount)}
             </span>
+            {r.status === "AVAILABLE" && (
+                <button
+                    type="button"
+                    onClick={() => setReceiptToLink(r)}
+                    title="Vincularlo a una venta que ya se cobró con Yape"
+                    className="min-h-9 shrink-0 px-1 text-xs font-semibold text-violet-700 underline underline-offset-2 dark:text-violet-300"
+                >
+                    Ya cobrado
+                </button>
+            )}
             {r.status !== "USED" && (
                 <button
                     type="button"
@@ -157,7 +169,7 @@ const YapeInboxButton: React.FC = () => {
             </button>
 
             {open && (
-                <div className="absolute right-0 top-[110%] z-[1200] max-h-[70vh] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                <div className="absolute right-0 top-[110%] z-[1200] max-h-[70vh] w-[28rem] max-w-[calc(100vw-2rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-slate-700 dark:bg-slate-900">
                     <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                         Yapeos por usar
                     </h3>
@@ -213,6 +225,13 @@ const YapeInboxButton: React.FC = () => {
                         ))}
                     </div>
                 </div>
+            )}
+            {receiptToLink && (
+                <YapeLinkSaleModal
+                    receipt={receiptToLink}
+                    onLinked={() => void refetch().catch(() => undefined)}
+                    onClose={() => setReceiptToLink(null)}
+                />
             )}
             <ConfirmModal
                 isOpen={!!deviceToUnlink}

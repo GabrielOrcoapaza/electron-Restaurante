@@ -3733,6 +3733,15 @@ export const DISMISS_YAPE_RECEIPT = gql`
     }
 `;
 
+export const LINK_YAPE_RECEIPT = gql`
+    mutation LinkYapeReceipt($receiptId: ID!, $paymentId: ID!) {
+        linkYapeReceipt(receiptId: $receiptId, paymentId: $paymentId) {
+            success
+            message
+        }
+    }
+`;
+
 export const UNLINK_YAPE_DEVICE = gql`
     mutation UnlinkYapeDevice($deviceId: ID!) {
         unlinkYapeDevice(deviceId: $deviceId) {

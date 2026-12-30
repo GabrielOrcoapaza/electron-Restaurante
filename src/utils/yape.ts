@@ -10,6 +10,16 @@ export type YapeReceipt = {
     order: string | null;
 };
 
+/** Venta ya cobrada con Yape a la que puede pertenecer un yapeo suelto. */
+export type YapeLinkablePayment = {
+    id: string;
+    amount: number;
+    paidAt: string;
+    place: string;
+    order: string | null;
+    document: string | null;
+};
+
 export type YapeDevice = {
     id: string;
     name: string;
