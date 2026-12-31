@@ -89,6 +89,12 @@ function tableCanReserveOrOpenOrder(table: Table): boolean {
     return !tableHasActiveOrder(table);
 }
 
+/** Caja solo en mesas ocupadas (rojo), por cobrar (amarillo) o en proceso; no en libres (verde). */
+function tableShowsCashOption(table: Table): boolean {
+    const st = normalizeStatus(table.status);
+    return st === "OCCUPIED" || st === "TO_PAY" || st === "IN_PROCESS";
+}
+
 function computeFloorTableStats(tables: Table[]): FloorTableStats {
     let free = 0;
     let occupied = 0;
@@ -1343,29 +1349,31 @@ const Floor: React.FC<FloorProps> = ({
                                     Reservar para más tarde
                                 </button>
                             )}
-                            <button
-                                onClick={() => {
-                                    const tableForCash = selectedTable;
-                                    if (!tableForCash?.currentOperationId) {
-                                        showToast(
-                                            "Esta mesa no tiene una orden activa para cobrar.",
-                                            "error",
+                            {tableShowsCashOption(selectedTable) && (
+                                <button
+                                    onClick={() => {
+                                        const tableForCash = selectedTable;
+                                        if (!tableForCash?.currentOperationId) {
+                                            showToast(
+                                                "Esta mesa no tiene una orden activa para cobrar.",
+                                                "error",
+                                            );
+                                            return;
+                                        }
+                                        prefetchOperationForCash(
+                                            apolloClient,
+                                            tableForCash.currentOperationId,
                                         );
-                                        return;
-                                    }
-                                    prefetchOperationForCash(
-                                        apolloClient,
-                                        tableForCash.currentOperationId,
-                                    );
-                                    setShowStatusModal(false);
-                                    setShowOrder(false);
-                                    onOpenCash?.(tableForCash);
-                                    setSelectedTable(null);
-                                }}
-                                className="w-full rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-                            >
-                                Caja
-                            </button>
+                                        setShowStatusModal(false);
+                                        setShowOrder(false);
+                                        onOpenCash?.(tableForCash);
+                                        setSelectedTable(null);
+                                    }}
+                                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-5 py-3 text-sm font-semibold text-slate-700 transition-all hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                                >
+                                    Caja
+                                </button>
+                            )}
                             <button
                                 onClick={() => {
                                     setShowStatusModal(false);
