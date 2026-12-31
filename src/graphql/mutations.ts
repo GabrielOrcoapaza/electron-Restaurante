@@ -760,6 +760,7 @@ export const CREATE_ISSUED_DOCUMENT = gql`
         $deviceId: String
         $printerId: ID
         $shouldPrint: Boolean
+        $useReservationDeposit: Boolean
     ) {
         createIssuedDocument(
             operationId: $operationId
@@ -787,6 +788,7 @@ export const CREATE_ISSUED_DOCUMENT = gql`
             items: $items
             payments: $payments
             notes: $notes
+            useReservationDeposit: $useReservationDeposit
             tableId: $tableId
             deviceId: $deviceId
             printerId: $printerId

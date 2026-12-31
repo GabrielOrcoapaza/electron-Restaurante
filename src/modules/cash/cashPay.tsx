@@ -278,6 +278,8 @@ const CashPay: React.FC<CashPayProps> = ({
         referenceNumber: string;
         yapeReceiptId?: string | null;
     };
+    /** Al cobrar por partes, el cajero elige en cuál se descuenta el adelanto de la reserva. */
+    const [useDepositInPart, setUseDepositInPart] = useState(false);
     const [payments, setPayments] = useState<Payment[]>([
         { id: "1", method: "CASH", amount: 0, referenceNumber: "" },
     ]);
@@ -928,9 +930,11 @@ const CashPay: React.FC<CashPayProps> = ({
     const reservationDepositApplied = Boolean(
         operation?.reservationDepositApplied,
     );
-    const amountDueNow = roundMoney2(
-        Math.max(0, totalToPay - reservationDepositPending),
-    );
+    const isPayingPart = detailsForTotal.length < detailsToUse.length;
+    /** Al cobrar lo último siempre se descuenta lo que quede del adelanto. */
+    const depositInUse =
+        !isPayingPart || useDepositInPart ? reservationDepositPending : 0;
+    const amountDueNow = roundMoney2(Math.max(0, totalToPay - depositInUse));
 
     const addPayment = () => {
         const currentTotalPaid = payments.reduce(
@@ -974,17 +978,13 @@ const CashPay: React.FC<CashPayProps> = ({
         0,
     );
     const remaining = amountDueNow - totalPaid;
-    const vuelto = roundMoney2(
-        Math.max(
-            0,
-            reservationDepositPending + totalPaid - totalToPay,
-        ),
-    );
     /** Parte del adelanto que no se consumió: el backend la registra como egreso con el método elegido. */
-    const depositChange =
-        detailsForTotal.length === detailsToUse.length
-            ? roundMoney2(Math.max(0, reservationDepositPending - totalToPay))
-            : 0;
+    const depositChange = isPayingPart
+        ? 0
+        : roundMoney2(Math.max(0, reservationDepositPending - totalToPay));
+    const vuelto = roundMoney2(
+        Math.max(0, totalPaid - amountDueNow) + depositChange,
+    );
     /** Misma tolerancia que al enviar el pago (pagos >= deuda neta tras adelanto). */
     const paymentsCoverDebt =
         roundMoney2(amountDueNow) <= 0.01 ||
@@ -1013,6 +1013,7 @@ const CashPay: React.FC<CashPayProps> = ({
     useEffect(() => {
         setDiscountAmount(0);
         setDiscountPercent(0);
+        setUseDepositInPart(false);
     }, [operation?.id]);
 
     useEffect(() => {
@@ -1898,24 +1899,14 @@ const CashPay: React.FC<CashPayProps> = ({
             );
 
             // Validar que la suma de pagos sea al menos el total a pagar (permite pagar de más y dar vuelto; total 0 no exige montos > 0)
-            const reservationPendingAtPay = roundMoney2(
-                Math.max(0, Number(operation?.reservationDepositPending) || 0),
-            );
+            const reservationPendingAtPay = depositInUse;
             const amountDueAtPay = roundMoney2(
                 Math.max(0, paymentTotal - reservationPendingAtPay),
             );
-            // El backend aplica el adelanto completo en el primer comprobante: si esta
-            // parte vale menos, el resto de la cuenta se cobraría de más.
-            if (
-                isPartialPayment &&
-                reservationPendingAtPay > paymentTotal + 0.01
-            ) {
-                showToast(
-                    `El adelanto (${currencyFormatter.format(reservationPendingAtPay)}) es mayor que los productos seleccionados (${currencyFormatter.format(paymentTotal)}). Cobre primero una parte igual o mayor al adelanto, o la cuenta completa.`,
-                    "error",
-                );
-                return;
-            }
+            // Al cobrar una parte, lo que sobra del adelanto queda para la siguiente.
+            const returnsDepositChange =
+                !isPartialPayment &&
+                reservationPendingAtPay > paymentTotal + 0.01;
             const totalPaymentsAmount = payments.reduce(
                 (sum, p) => sum + (Number(p.amount) || 0),
                 0,
@@ -1949,10 +1940,7 @@ const CashPay: React.FC<CashPayProps> = ({
                 yapeReceiptId?: string;
                 notes: null;
             }>;
-            if (
-                reservationPendingAtPay > paymentTotal + 0.01 &&
-                payments[0]?.method === "CREDITO"
-            ) {
+            if (returnsDepositChange && payments[0]?.method === "CREDITO") {
                 showToast(
                     "Elija con qué método se devuelve el resto del adelanto (no puede ser crédito).",
                     "error",
@@ -2137,6 +2125,7 @@ const CashPay: React.FC<CashPayProps> = ({
                 })),
                 payments: allPaymentsToSend,
                 notes: null,
+                useReservationDeposit: !isPayingPart || useDepositInPart,
                 tableId: tableIdForPayment,
                 deviceId: resolvedDeviceId,
                 shouldPrint,
@@ -2330,7 +2319,7 @@ const CashPay: React.FC<CashPayProps> = ({
                             p.paymentMethod === "CASH" &&
                             (Number(p.paidAmount) > 0 ||
                                 // Hay que sacar el vuelto del adelanto
-                                reservationPendingAtPay > paymentTotal + 0.01),
+                                returnsDepositChange),
                     );
                     const localPrintOk = await invokeLocalIssuedDocumentPrint(
                         {
@@ -2429,6 +2418,7 @@ const CashPay: React.FC<CashPayProps> = ({
                 setItemAssignments({});
                 setDiscountAmount(0);
                 setDiscountPercent(0);
+                setUseDepositInPart(false);
 
                 if (isPartialPayment && refetchResult.data?.operationById) {
                     // ✅ Después de un pago parcial exitoso y refetch, limpiamos la memoria local
@@ -4106,12 +4096,40 @@ const CashPay: React.FC<CashPayProps> = ({
                             </div>
                             {reservationDepositPending > 0.01 && (
                                 <div style={{ marginTop: "0.2rem" }}>
-                                    Se descontará al cobrar:{" "}
+                                    {depositInUse > 0
+                                        ? "Se descontará al cobrar: "
+                                        : "Queda para otra parte: "}
                                     {currencyFormatter.format(
-                                        reservationDepositPending,
+                                        depositInUse > 0
+                                            ? Math.min(depositInUse, totalToPay)
+                                            : reservationDepositPending,
                                     )}
                                 </div>
                             )}
+                            {isPayingPart &&
+                                depositInUse - totalToPay > 0.01 && (
+                                    <div style={{ marginTop: "0.2rem" }}>
+                                        Quedará para la siguiente parte:{" "}
+                                        {currencyFormatter.format(
+                                            depositInUse - totalToPay,
+                                        )}
+                                    </div>
+                                )}
+                            {reservationDepositPending > 0.01 &&
+                                isPayingPart && (
+                                    <label className="mt-1.5 flex cursor-pointer items-center gap-2">
+                                        <input
+                                            type="checkbox"
+                                            checked={useDepositInPart}
+                                            onChange={(e) =>
+                                                setUseDepositInPart(
+                                                    e.target.checked,
+                                                )
+                                            }
+                                        />
+                                        Usar adelanto en esta parte
+                                    </label>
+                                )}
                         </div>
                     )}
                     <div
