@@ -144,9 +144,12 @@ export function buildPromotionVariables(
                 : formData.discountAmount
                   ? parseFloat(formData.discountAmount)
                   : null,
-        buyQuantity: formData.buyQuantity
-            ? parseInt(formData.buyQuantity, 10)
-            : null,
+        buyQuantity:
+            formData.promotionType === 'DISCOUNT_AMOUNT'
+                ? parseInt(formData.buyQuantity || '1', 10)
+                : formData.buyQuantity
+                  ? parseInt(formData.buyQuantity, 10)
+                  : null,
         getQuantity: formData.getQuantity
             ? parseInt(formData.getQuantity, 10)
             : null,
@@ -256,6 +259,10 @@ export function validatePromotionForm(formData: PromotionFormData): string | nul
     if (formData.promotionType === 'DISCOUNT_AMOUNT') {
         const amount = parseFloat(formData.discountAmount);
         if (!amount || amount <= 0) return 'Ingresa un monto de descuento válido.';
+        const minQty = parseInt(formData.buyQuantity || '1', 10);
+        if (!minQty || minQty < 1) {
+            return 'La cantidad mínima del producto debe ser al menos 1.';
+        }
     }
 
     if (formData.promotionType === 'NXM') {

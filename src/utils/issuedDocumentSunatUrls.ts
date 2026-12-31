@@ -4,7 +4,8 @@
  * PDF:  https://ng.tuf4ctur4.net.pe/operations/print_invoice/{sunatOperationId}/
  *       El ID de la URL es el OperationId de tuf4ctur4 (IssuedDocument.sunat_operation_id),
  *       NO el id local del IssuedDocument en SumApp.
- * CDR/XML: preferir rutas guardadas en IssuedDocument (cdr_path, signed_xml_path);
+ * CDR/XML: preferir drive_file/{sunatOperationId}/firma|cdr/ (archivos reales en tuf4ctur4);
+ *          luego rutas guardadas en IssuedDocument (cdr_path, signed_xml_path);
  *          si no hay, construir por RUC + serie + número.
  */
 
@@ -14,6 +15,10 @@ import {
 } from "./electronPrint";
 import type { IssuedDocumentReportSource } from "./buildIssuedDocumentReportJson";
 import type { CompanyData } from "../context/AuthContext";
+import {
+	isSunatBillableDocumentCode,
+	normalizeSunatDocCode,
+} from "./sunatDocumentCodes";
 
 const PRINT_INVOICE_BASE =
 	import.meta.env.VITE_PRINT_INVOICE_BASE_URL?.trim() ||
@@ -71,8 +76,9 @@ function normalizeSunatSerial(serial: string | null | undefined): string {
 }
 
 function normalizeDocCode(code: string | null | undefined): string {
-	const c = String(code || "").trim();
-	return c.padStart(2, "0");
+	const normalized = normalizeSunatDocCode(code);
+	if (normalized) return normalized;
+	return String(code || "").trim().padStart(2, "0");
 }
 
 function readStoredPath(
@@ -97,8 +103,7 @@ function resolveStoredSunatUrl(storedPath: string | null | undefined): string | 
 export function isElectronicBillingDocumentCode(
 	code: string | null | undefined,
 ): boolean {
-	const c = String(code || "").trim();
-	return c === "01" || c === "03";
+	return isSunatBillableDocumentCode(code);
 }
 
 function readSunatOperationId(
@@ -142,6 +147,17 @@ export function buildPrintInvoiceUrl(
 	if (!printId) return null;
 	const printBase = PRINT_INVOICE_BASE.replace(/\/+$/, "");
 	return `${printBase}/operations/print_invoice/${printId}/`;
+}
+
+/** XML firmado / CDR reales en tuf4ctur4 (Google Drive detrás de drive_file). */
+export function buildDriveFileUrl(
+	doc: IssuedDocumentSunatSource,
+	kind: "firma" | "cdr",
+): string | null {
+	const printId = resolvePrintInvoiceId(doc);
+	if (!printId) return null;
+	const printBase = PRINT_INVOICE_BASE.replace(/\/+$/, "");
+	return `${printBase}/operations/drive_file/${printId}/${kind}/`;
 }
 
 export function officialDocumentUnavailableMessage(
@@ -207,7 +223,7 @@ export function hasStoredSunatXmlPaths(doc: IssuedDocumentSunatSource): boolean 
 	return Boolean(cdrUrl || signedUrl);
 }
 
-/** CDR / XML firmado: boleta/factura (01/03) con serie+número y RUC o rutas en BD. */
+/** CDR / XML firmado: boleta/factura (01/03) con serie+número y OperationId, RUC o rutas en BD. */
 export function canDownloadSunatXmlFiles(
 	doc: IssuedDocumentSunatSource,
 	companyRuc: string | null | undefined,
@@ -216,6 +232,7 @@ export function canDownloadSunatXmlFiles(
 	if (!String(doc.serial || "").trim()) return false;
 	if (doc.number == null || String(doc.number).trim() === "") return false;
 
+	if (readSunatOperationId(doc)) return true;
 	if (hasStoredSunatXmlPaths(doc)) return true;
 
 	const ruc = resolveCompanyRucForSunat(companyRuc, doc);
@@ -324,10 +341,12 @@ export function buildIssuedDocumentSunatUrls(
 	};
 
 	const cdrDownloadCandidates = uniqueUrls([
+		buildDriveFileUrl(doc, "cdr"),
 		cdrFromDb,
 		...fallbackVariants.map((v) => v.cdrXmlUrl),
 	]);
 	const signedXmlDownloadCandidates = uniqueUrls([
+		buildDriveFileUrl(doc, "firma"),
 		signedFromDb,
 		...fallbackVariants.map((v) => v.signedXmlUrl),
 	]);

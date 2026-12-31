@@ -493,7 +493,7 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
                 <div className="grid gap-4 md:grid-cols-2">
                     <label className="block text-sm">
                         <span className="mb-1 block font-medium">
-                            Descuento S/ *
+                            Descuento S/ por unidad *
                         </span>
                         <input
                             type="number"
@@ -505,6 +505,30 @@ const PromotionForm: React.FC<PromotionFormProps> = ({
                             }
                             className={fieldClass}
                         />
+                        <span className="mt-1 block text-[11px] text-gray-600">
+                            Se multiplica por la cantidad de cada línea (ej. S/
+                            1 × 3 = S/ 3).
+                        </span>
+                    </label>
+                    <label className="block text-sm">
+                        <span className="mb-1 block font-medium">
+                            Cantidad mínima del producto *
+                        </span>
+                        <input
+                            type="number"
+                            min={1}
+                            step={1}
+                            value={formData.buyQuantity || '1'}
+                            onChange={(e) =>
+                                patch({ buyQuantity: e.target.value })
+                            }
+                            className={fieldClass}
+                        />
+                        <span className="mt-1 block text-[11px] text-gray-600">
+                            Solo aplica si el total de unidades de ese plato en
+                            el pedido es al menos este número (ej. 2 → con
+                            cantidad 1 no hay descuento).
+                        </span>
                     </label>
                     <label className="block text-sm">
                         <span className="mb-1 block font-medium">

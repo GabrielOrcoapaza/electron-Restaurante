@@ -245,7 +245,14 @@ const Promotions: React.FC = () => {
                                 )}
                                 {promo.promotionType === 'DISCOUNT_AMOUNT' && (
                                     <div className="mt-1 text-xs text-green-600 dark:text-green-300">
-                                        S/ {Number(promo.discountAmount || 0).toFixed(2)} de descuento
+                                        S/{' '}
+                                        {Number(promo.discountAmount || 0).toFixed(
+                                            2,
+                                        )}
+                                        /u
+                                        {(promo.buyQuantity ?? 1) > 1
+                                            ? ` · mín. ${promo.buyQuantity} uds.`
+                                            : ''}
                                     </div>
                                 )}
                                 {promo.promotionType === 'DISCOUNT_PER_PRODUCT' && (

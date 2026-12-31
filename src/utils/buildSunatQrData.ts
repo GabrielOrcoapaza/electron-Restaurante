@@ -7,6 +7,7 @@ import type { CompanyData } from "../context/AuthContext";
 import type { IssuedDocumentReportSource } from "./buildIssuedDocumentReportJson";
 import { roundMoney2 } from "./taxAmounts";
 import { isElectronicBillingDocumentCode } from "./issuedDocumentSunatUrls";
+import { normalizeSunatDocCode } from "./sunatDocumentCodes";
 
 function readHashCode(doc: IssuedDocumentReportSource): string {
 	const raw = doc as IssuedDocumentReportSource & Record<string, unknown>;
@@ -62,7 +63,7 @@ export function buildSunatQrData(
 	const ruc = String(companyData?.company?.ruc ?? "")
 		.replace(/\D/g, "")
 		.trim();
-	const docCode = String(doc.document?.code ?? "").padStart(2, "0");
+	const docCode = normalizeSunatDocCode(doc.document?.code);
 	const serial = String(doc.serial ?? "").trim();
 	const number = String(doc.number ?? "").trim();
 	const emissionDate = String(doc.emissionDate ?? "").trim().slice(0, 10);

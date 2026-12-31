@@ -59,7 +59,17 @@ function getProductCategoryId(
 
     return null;
 }
-/** Monto fijo por unidad (scope) o monto único por producto (DISCOUNT_AMOUNT en promo). */
+/** Cantidad mínima de unidades del producto para que aplique Descuento S/ (buy_quantity). */
+export function minQuantityForDiscountAmount(promo: IPromotion): number {
+    const n =
+        typeof promo.buyQuantity === "string"
+            ? parseInt(promo.buyQuantity, 10)
+            : promo.buyQuantity;
+    if (n == null || Number.isNaN(n) || n < 1) return 1;
+    return n;
+}
+
+/** S/ por unidad (DISCOUNT_AMOUNT) o monto del scope (DISCOUNT_PER_PRODUCT). */
 export function fixedDiscountAmountForProduct(
     promo: IPromotion,
     productId: string,
@@ -142,6 +152,8 @@ export function findBestDiscountPromotion(
     cartTotal: number,
     subcategoriesOfCategory?: any[],
     selectedCategoryId?: string | null, // ← NUEVO PARÁMETRO
+    /** Unidades del mismo producto en el pedido (para Descuento S/). */
+    productQuantityInOrder: number = 1,
 ): IPromotion | null {
     if (!product) {
         return null;
@@ -160,7 +172,10 @@ export function findBestDiscountPromotion(
             (promo.promotionType === "DISCOUNT_PER_PRODUCT" ||
                 cartTotal >= (promo.minPurchaseAmount || 0)) &&
             (promo.promotionType !== "DISCOUNT_PER_PRODUCT" ||
-                fixedDiscountAmountForProduct(promo, String(product.id)) > 0),
+                fixedDiscountAmountForProduct(promo, String(product.id)) > 0) &&
+            (promo.promotionType !== "DISCOUNT_AMOUNT" ||
+                productQuantityInOrder >=
+                    minQuantityForDiscountAmount(promo)),
     );
     if (candidates.length === 0) return null;
     return candidates.reduce((best, curr) =>
@@ -190,7 +205,7 @@ export function calculateLineDiscount(
                     ? parseFloat(promo.discountAmount)
                     : (promo.discountAmount ?? 0);
             return Math.min(
-                Math.round(amount * 100) / 100,
+                Math.round(amount * quantity * 100) / 100,
                 Math.round(unitPrice * quantity * 100) / 100,
             );
         }
@@ -204,7 +219,8 @@ export function calculateLineDiscount(
  * o DISCOUNT_AMOUNT ganadora (mayor priority) y el descuento resultante por línea.
  * - DISCOUNT_PERCENT: se calcula por línea (precio×cantidad×%) — matemáticamente igual
  *   repartido en varias líneas que agrupado en una sola, sin necesidad de agrupar.
- * - DISCOUNT_AMOUNT: monto fijo UNA sola vez por producto (agrupado), capado al subtotal.
+ * - DISCOUNT_AMOUNT: S/ por unidad × cantidad de cada línea, si el total de unidades del
+ *   producto alcanza buy_quantity (mínimo); capado al subtotal de la línea.
  * - DISCOUNT_PER_PRODUCT: monto del scope × cantidad de cada línea, capado al subtotal de la línea.
  */
 export function computeDiscountPromotions(
@@ -226,12 +242,17 @@ export function computeDiscountPromotions(
 
     groups.forEach((group) => {
         const anchor = group[0];
+        const totalProductQty = group.reduce(
+            (sum, l) => sum + l.quantity,
+            0,
+        );
         const promo = findBestDiscountPromotion(
             anchor.product,
             promotions,
             cartTotal,
             subcategoriesOfCategory,
             selectedCategoryId,
+            totalProductQty,
         );
         if (!promo) return;
 
@@ -260,19 +281,21 @@ export function computeDiscountPromotions(
                 result.set(line.index, { promoName: promo.name, discount });
             });
         } else if (promo.promotionType === "DISCOUNT_AMOUNT") {
-            const totalValue = group.reduce(
-                (sum, l) => sum + l.unitPrice * l.quantity,
-                0,
-            );
-            const amount = fixedDiscountAmountForProduct(
+            if (totalProductQty < minQuantityForDiscountAmount(promo)) {
+                return;
+            }
+            const unitDiscount = fixedDiscountAmountForProduct(
                 promo,
                 String(anchor.product.id),
             );
-            const discount = Math.min(
-                Math.round(amount * 100) / 100,
-                Math.round(totalValue * 100) / 100,
-            );
-            result.set(anchor.index, { promoName: promo.name, discount });
+            group.forEach((line) => {
+                const lineValue = line.unitPrice * line.quantity;
+                const discount = Math.min(
+                    Math.round(unitDiscount * line.quantity * 100) / 100,
+                    Math.round(lineValue * 100) / 100,
+                );
+                result.set(line.index, { promoName: promo.name, discount });
+            });
         }
     });
 
@@ -294,7 +317,9 @@ export function promotionBadgeLabel(promo: IPromotion): string {
                 typeof promo.discountAmount === "string"
                     ? parseFloat(promo.discountAmount)
                     : (promo.discountAmount ?? 0);
-            return `-S/ ${amount.toFixed(2)}`;
+            const minQ = minQuantityForDiscountAmount(promo);
+            const suffix = minQ > 1 ? ` (mín. ${minQ})` : "";
+            return `-S/ ${amount.toFixed(2)}/u${suffix}`;
         }
         case "DISCOUNT_PER_PRODUCT": {
             const scope = promo.scopes.find((s) => s.product?.id);

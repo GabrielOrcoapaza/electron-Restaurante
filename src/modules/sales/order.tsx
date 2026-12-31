@@ -183,8 +183,7 @@ function applyPromotionsToOrder(
                 : null,
         )
         .filter(Boolean) as CartLine[];
-    // Agrupado por producto: un DISCOUNT_AMOUNT nunca se aplica dos veces al mismo producto
-    // repartido en varias líneas (ver comentario en computeDiscountPromotions).
+    // Descuento S/: unidades del mismo producto sumadas; mínimo buy_quantity; S/ por unidad.
     const discountResults = computeDiscountPromotions(
         discountLines,
         promotions,

@@ -47,6 +47,7 @@ import {
     getVoidConvertMaxDays,
     isWithinVoidConvertWindow,
 } from "../../utils/issuedDocumentVoidPolicy";
+import { normalizeSunatDocCode } from "../../utils/sunatDocumentCodes";
 
 interface IssuedDocument {
     id: string;
@@ -276,7 +277,8 @@ const ReportSaleList: React.FC<ReportSaleListProps> = ({
             "03": "BOLETA",
             "80": "CUENTA",
         };
-        return map[code] || description || code;
+        const normalized = normalizeSunatDocCode(code);
+        return map[normalized] || description || code;
     };
 
     const [reprintDocument, { loading: reprinting }] =
